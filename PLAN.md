@@ -1,0 +1,254 @@
+# Proje Planı — Karbon Yoğunluğuna Duyarlı LLM İş Zamanlaması
+
+> **Çalışma başlığı (EN):** *Carbon-Aware Scheduling of Batch LLM Inference Jobs on the Turkish Grid under GPU Memory and Quality Constraints*
+>
+> **Ders:** Optimizasyon — Dönem Projesi
+> **Teslim tarihi:** `__ / __ / 2027` ← doldurun
+
+---
+
+## 1. Amaç ve Teslimatlar
+
+**Amaç:** Son tarihi olan toplu (batch) LLM çıkarım işlerini; hangi saatte, hangi GPU'da, hangi modelle (ve hangi frekansta) çalıştırılacağına karar vererek **toplam CO₂ salımını minimize** etmek. Bunu yaparken son tarihleri, GPU belleğini, güç tavanını ve kalite tabanını sağlamak.
+
+**Teslim edilecekler:**
+
+| # | Teslimat | Format | Durum |
+|---|---|---|---|
+| D1 | Makale (en fazla 10 sayfa) | IEEE konferans şablonu (LaTeX, `IEEEtran`) | ☐ |
+| D2 | Makaledeki **her** sonucu üreten kod | GitHub deposu | ☐ |
+| D3 | Grafiksel özet (graphical abstract) | Tek görsel (PNG/PDF) | ☐ |
+
+**Hocanın değerlendireceği 4 yetkinlik → projede nerede karşılanıyor:**
+
+| Yetkinlik | Karşılığı |
+|---|---|
+| Problemi modelleme | Bölüm 3'teki MILP formülasyonu |
+| Yapıya uygun yöntem seçimi | Kesin MILP çözümü + LP gevşetmesi alt sınırı + kayan ufuk (rolling-horizon) sezgiseli |
+| Uygulama | Python + PuLP/HiGHS, gerçek veri boru hattı |
+| Sonucu eleştirel değerlendirme | Optimalite boşluğu, duyarlılık analizi, tahmin hatası etkisi, sınırlılıklar |
+
+---
+
+## 2. Veri Kaynakları
+
+**İlke:** Mümkün olan her parametre gerçek veriden gelir. Varsayım olanlar makalede açıkça belirtilir ve duyarlılık analizine girer.
+
+| Parametre | Tür | Kaynak | Ham dosya yeri |
+|---|---|---|---|
+| Saatlik kaynak bazlı elektrik üretimi | Gerçek | EPİAŞ Şeffaflık Platformu — Gerçek Zamanlı Üretim | `data/raw/epias/` |
+| Emisyon faktörleri (gCO₂/kWh) | Literatür | IPCC AR5 WGIII Annex III (yaşam döngüsü medyan değerleri) | `data/raw/emission_factors.csv` |
+| İş gelişleri ve token sayıları | Gerçek | Azure LLM Inference Trace (`Azure/AzurePublicDataset`) | `data/raw/azure_trace/` |
+| Token başına enerji ve verim | Gerçek ölçüm | ML.ENERGY Leaderboard / benchmark | `data/raw/mlenergy/` |
+| Model kalite skorları | Gerçek | Model kartları (MMLU vb.) | `data/raw/model_quality.csv` |
+| Model bellek ihtiyacı, KV-cache | Hesaplanan | Parametre sayısı × bit genişliği; KV formülü | `src/params.py` |
+| Son tarihler `d_j` | **Varsayım** | Geliş zamanı + {2, 6, 12, 24} saat | Senaryo dosyası |
+| Küme boyutu, güç tavanı | **Varsayım** | Örn. 8×A100, `P_cap` | Senaryo dosyası |
+| ~~Frekans seviyeleri~~ → batch boyutu çalışma noktaları (güç, verim) | **Gerçek ölçüm** | ML.ENERGY (aynı dosyalar) | `data/processed/operating_points.csv` |
+
+**Yedek kaynaklar:** EPİAŞ erişilemezse → Electricity Maps (TR bölgesi) veya Ember. ML.ENERGY yetersizse → Colab T4 üzerinde `nvidia-smi` ile kendi ölçümümüz.
+
+---
+
+## 3. Matematiksel Model (özet)
+
+**Kümeler:** işler `J`, zaman dilimleri `T` (1 saat, 24–72 saat ufuk), GPU'lar `G`, modeller `M`, frekans seviyeleri `F`.
+
+**Değişkenler:**
+- `y[j,g,m,f,t] ≥ 0` : işlenen token sayısı
+- `z[j,m] ∈ {0,1}` : j işi için m modelinin seçimi
+- `h[g,m,t] ∈ {0,1}` : m modeli g GPU'sunda yüklü mü
+- `u[g,f,t] ∈ {0,1}` : g GPU'su f frekansında açık mı
+- `s[g,m,t] ≥ 0` : model yükleme (geçiş) göstergesi
+
+**Amaç:**
+`min Σ_t CI_t · Σ_g Σ_f P_f · u[g,f,t] · Δt + λ · Σ s[g,m,t]`
+
+**Kısıtlar:**
+1. İşin tamamlanması: `Σ y = W_j`
+2. Tek model: `Σ_m z[j,m] = 1`, `y ≤ W_j · z[j,m]`
+3. Zaman penceresi: `[r_j, d_j]` dışında `y = 0`
+4. GPU zaman kapasitesi: `Σ_{j,m} y[j,g,m,f,t] / θ[m,f] ≤ u[g,f,t] · Δt`
+5. Tek frekans durumu: `Σ_f u[g,f,t] ≤ 1`
+6. Bellek: `Σ_m B_m · h[g,m,t] + KV payı ≤ Mem_g`
+7. Model yüklü olmalı: `y ≤ W_j · h[g,m,t]`
+8. Geçiş: `s[g,m,t] ≥ h[g,m,t] − h[g,m,t−1]`
+9. Kalite tabanı: `Σ_m q_m · z[j,m] ≥ Q_j` (veya ortalama kalite ≥ `Q̄`)
+10. Güç tavanı: `Σ P_f · u[g,f,t] ≤ P_cap`
+
+**Sınıf:** MILP (karma tamsayılı doğrusal programlama).
+
+**Kademeli geliştirme:** Önce **v0** (tek model, frekans yok, bellek yok) → **v1** (+model seçimi, +kalite) → **v2** (+bellek, +geçiş) → **v3** (+frekans, +güç tavanı). Her sürüm çalışır halde commit'lenir. Zaman yetmezse elimizde mutlaka çalışan bir sürüm olur.
+
+---
+
+## 4. Yöntemler
+
+| Yöntem | Ne için | Araç |
+|---|---|---|
+| **M1 – Kesin MILP** | Küçük ve orta boyutlu örneklerde optimum | PuLP + HiGHS (ücretsiz); varsa Gurobi akademik |
+| **M2 – LP gevşetmesi** | Alt sınır, optimalite boşluğu | Aynı model, tamsayı kısıtları gevşetilmiş |
+| **M3 – Kayan ufuk (rolling-horizon)** | Büyük örnekler, gerçekçi çevrimiçi kullanım | M1'i 24 saatlik pencerelerle tekrar tekrar çözme |
+| **B1 – FCFS (baseline)** | Karşılaştırma | Hemen çalıştır, büyük model, maksimum frekans |
+| **B2 – Açgözlü karbon (baseline)** | Karşılaştırma | Her işi kendi penceresindeki en düşük `CI_t` saatine koy |
+
+---
+
+## 5. Depo Yapısı
+
+```
+optimization2/
+├── PLAN.md                 ← bu dosya
+├── README.md               ← kurulum + "tüm sonuçları üret" komutu
+├── requirements.txt
+├── data/
+│   ├── raw/                ← indirilen ham veri (git'e büyükse eklenmez, indirme betiği eklenir)
+│   └── processed/          ← temizlenmiş CSV'ler
+├── scripts/
+│   ├── download_data.py    ← tüm veriyi indirir
+│   └── run_all.sh          ← makaledeki TÜM tablo/şekilleri üretir
+├── src/
+│   ├── carbon.py           ← EPİAŞ → CI_t
+│   ├── workload.py         ← Azure trace → işler (W_j, r_j, d_j)
+│   ├── params.py           ← model/GPU parametreleri
+│   ├── model_milp.py       ← MILP kurulumu (v0..v3)
+│   ├── heuristics.py       ← FCFS, açgözlü, rolling-horizon
+│   └── experiments.py      ← deney tanımları
+├── results/                ← CSV çıktıları
+├── figures/                ← makale şekilleri
+├── paper/                  ← LaTeX (IEEEtran)
+└── abstract_graphic/       ← grafiksel özet
+```
+
+**Tekrarlanabilirlik kuralları:** Sabit rastgele tohum (seed), sürümleri sabitlenmiş `requirements.txt`, tek komutla tüm sonuçlar (`scripts/run_all.sh`), donanım bilgisi `results/` içine yazılır.
+
+---
+
+## 6. Deneyler (Bölüm VI'yı besleyecek)
+
+| # | Deney | Değiştirilen | Çıktı (şekil/tablo) |
+|---|---|---|---|
+| E1 | Ana karşılaştırma | Yöntem: M1, M3, B1, B2 | Tablo: CO₂, enerji, kalite, süre |
+| E2 | Son tarih esnekliği | Esneklik ∈ {2, 6, 12, 24} saat | Şekil: CO₂ tasarrufu – esneklik |
+| E3 | Karbon ile kalite ödünleşimi | `Q̄` taraması | Şekil: Pareto cephesi |
+| E4 | Ölçeklenebilirlik | İş sayısı, GPU sayısı | Şekil: çözüm süresi ve boşluk – boyut |
+| E5 | Tahmin hatası | `CI_t`'ye gürültü (±%5–30) | Şekil: gerçekleşen CO₂ – hata |
+| E6 | Mevsimsellik | Kış haftası ve yaz haftası | Tablo: tasarruf farkı |
+| E7 | Ablasyon | v0 → v3 kısıt katmanları | Tablo: her kısıtın etkisi |
+
+---
+
+## 7. Makale Taslağı → Kaynak Eşlemesi
+
+| Bölüm | İçerik | Kaynak | Tahmini uzunluk |
+|---|---|---|---|
+| Abstract + Index Terms | 150–250 kelime | Son yazılır | — |
+| I. Introduction | Problem, önemi, katkılar (3–4 madde) | — | 1 sayfa |
+| II. Related Work | Karbona duyarlı hesaplama, LLM sunma, GPU enerji | Bölüm 9 | 1 sayfa |
+| III. Problem Formulation | Kümeler, değişkenler, amaç, kısıtlar, sınıf | §3 | 1.5 sayfa |
+| IV. Method | M1–M3, neden uygun oldukları | §4 | 1 sayfa |
+| V. Experimental Setup | Veri, parametreler, donanım, baseline'lar | §2, §6 | 1 sayfa |
+| VI. Results & Discussion | E1–E7 | §6 | 2.5 sayfa |
+| VII. Conclusion & Limitations | Varsayımlar, gelecek çalışma | — | 0.5 sayfa |
+| References | ~15–25 kaynak | — | 0.5 sayfa |
+
+---
+
+## 8. İş Paketleri ve Zaman Çizelgesi
+
+> Teslim tarihi girildiğinde haftalar takvime oturtulacak. Varsayılan: **8 hafta**.
+
+### Faz 0 — Kurulum (Hafta 1)
+- [x] Yerel git deposu, `requirements.txt`, klasör yapısı
+- [ ] GitHub'a yükleme (uzak depo)
+- [x] Python ortamı (Python 3.12 venv: pandas, numpy, pulp, highspy, matplotlib)
+- [ ] Overleaf'te IEEE şablonu
+
+### Faz 1 — Veri (Hafta 1–2)
+- [x] EPİAŞ erişimini kontrol et → anonim erişim kapalı, ücretsiz hesap gerekli
+- [x] EPİAŞ hesabı aç, `.env` doldur, `download_data.py epias` çalıştır (2024, 8784 saat, eksiksiz)
+- [x] Emisyon faktörü tablosu → `CI_t` serisi → `data/processed/carbon_intensity_2024.csv`
+- [ ] Emisyon faktörlerini doğrula (özellikle petrol) + günlük/mevsimsel grafik
+- [x] Azure 2024 trace'i indir, saatlik toplama → `data/processed/azure_hourly.csv` (168 saat, 27,3 M istek)
+- [ ] Saatlik talebi işlere dönüştür (ölçek faktörü, slack). Not: trace UTC, Türkiye UTC+3'e kaydırılacak.
+- [x] ML.ENERGY'den çalışma noktaları → `data/processed/operating_points.csv` (89 satır)
+- [ ] Model kalite tablosu (Qwen3 teknik raporundaki benchmark skorları) ve bellek tablosu
+- **Kontrol noktası:** Tüm parametreler `data/processed/` içinde, her birinin kaynağı not edilmiş.
+
+### Faz 2 — Model (Hafta 2–4)
+- [x] v0 MILP (`src/model_milp.py`, `src/scenario.py`) gerçek veriyle çalışıyor
+- [ ] v0 için küçük oyuncak örnekle elle doğrulama
+- [ ] v1, v2, v3 sürümleri
+- [ ] Olurluk testleri: tüm işler bitiyor mu, bellek aşılıyor mu (otomatik kontroller)
+- **Kontrol noktası:** v3 gerçek veriyle orta boyutlu bir örnekte çözülüyor.
+
+### Faz 3 — Yöntemler ve Baseline'lar (Hafta 4–5)
+- [ ] B1 FCFS, B2 açgözlü
+- [ ] M2 LP gevşetmesi
+- [ ] M3 kayan ufuk
+- **Kontrol noktası:** E1 tablosunun ilk hali.
+
+### Faz 4 — Deneyler (Hafta 5–6)
+- [ ] E1–E7 deneyleri, `run_all.sh` ile tek komuttan
+- [ ] Şekiller (tutarlı stil, renk körü dostu palet)
+
+### Faz 5 — Yazım (Hafta 6–8)
+- [ ] III ve IV (model hazır olunca hemen yazılabilir, Hafta 4'ten başlanabilir)
+- [ ] V ve VI
+- [ ] I, II, VII, Abstract
+- [ ] Grafiksel özet
+- [ ] README: kurulum + tekrar üretme talimatı
+
+### Faz 6 — Son Kontrol (Hafta 8)
+- [ ] Temiz ortamda `run_all.sh` → makaledeki sayılarla birebir aynı mı?
+- [ ] 10 sayfa sınırı, IEEE formatı, kaynakça tutarlılığı
+- [ ] Tüm kaynakların doğrulanması (künye, yıl, mekan)
+
+---
+
+## 9. Literatür (doğrulanacak başlangıç listesi)
+
+- [ ] Wiesner ve ark., "Let's Wait Awhile: How Temporal Workload Shifting Can Reduce Carbon Emissions in the Cloud", Middleware 2021
+- [ ] Radovanović ve ark., "Carbon-Aware Computing for Datacenters", IEEE Trans. Power Systems, 2022
+- [ ] Kwon ve ark., "Efficient Memory Management for LLM Serving with PagedAttention" (vLLM), SOSP 2023
+- [ ] Patel ve ark., "Splitwise: Efficient Generative LLM Inference Using Phase Splitting", ISCA 2024
+- [ ] Stojkovic ve ark., "DynamoLLM", HPCA 2025
+- [ ] ML.ENERGY / Zeus (Chung ve ark.)
+- [ ] Yenilik kontrolü: Google Scholar'da "carbon-aware LLM inference scheduling" aramasının sonuçlarını not et
+
+---
+
+## 10. Riskler ve B Planları
+
+| Risk | Olasılık | Etki | B planı |
+|---|---|---|---|
+| EPİAŞ API üyelik veya erişim sorunu | Orta | Yüksek | Sitedeki CSV indirme → Electricity Maps → Ember |
+| ML.ENERGY'de uygun model/GPU yok | Orta | Orta | Colab T4'te kendi ölçümümüz |
+| Frekans verisi bulunamıyor | Orta | Düşük | Frekans boyutu çıkarılır (v2'de kalınır), sınırlılık olarak yazılır |
+| MILP büyük örneklerde çözülemiyor | Yüksek | Orta | Zaman limiti + boşluk raporu, M3 kayan ufuk. Bu durumun kendisi bir sonuç (E4). |
+| Benzer bir yayın bulunması | Düşük–orta | Orta | Katkıyı Türkiye şebekesi + kısıt birleşimi olarak konumlandır |
+| 10 sayfa sınırını aşma | Orta | Düşük | Ablasyon/mevsimsellik ayrıntıları kısaltılır |
+
+---
+
+## 11. Karar Günlüğü
+
+| Tarih | Karar | Gerekçe |
+|---|---|---|
+| 2026-12-13 | Konu: karbon yoğunluğuna duyarlı LLM toplu iş zamanlaması (MILP) | Gerçek veri mevcut, yerel katkı, modelleme zenginliği |
+| 2026-12-13 | Gerçek veri ilkesi; son tarih ve küme boyutu senaryo parametresi | Trace'de son tarih yok; duyarlılık analiziyle telafi edilecek |
+| 2026-12-13 | **Frekans seviyesi yerine "batch boyutu çalışma noktası"** (`f` = max batch) | ML.ENERGY her (model, GPU, batch) için ölçülmüş güç ve verim veriyor: 89 gerçek çalışma noktası. Frekans verisi gerekmiyor. Büyük batch daha fazla KV-cache istiyor, yani bellek kısıtıyla doğal olarak bağlantılı. |
+| 2026-12-13 | Modeller: Qwen3-8B / 14B / 32B (+ 30B-A3B MoE); GPU'lar: H100, B200 | ML.ENERGY'de aynı ailenin üç boyutu ölçülmüş; kalite ile enerji karşılaştırması tutarlı |
+| 2026-12-13 | İş yükü: Azure 2024 **1 haftalık** konuşma trace'i | 2023 trace'i sadece 1 saat; 24–72 saatlik ufuk için 1 hafta gerekli |
+| 2026-12-13 | EPİAŞ için ücretsiz hesap (TGT) gerekli; kimlik bilgileri `.env` içinde | API anonim erişime kapalı (HTTP 406) |
+| 2026-12-13 | PuLP 4.3 API'si: `prob.add_variable`, `solve()` → `LpSolveStats` | Eski `LpVariable(...)` / `LpStatus` kaldırılmış |
+| 2026-12-13 | MIP boşluk toleransı %0,1 | %0,01'de son kırıntıyı kapatmak 60 sn+ sürüyor; boşluk her sonuçta raporlanacak |
+| 2026-12-13 | **İlk bulgu (v0):** 48 saat slack ile %13,8 CO₂ azalması, ama bunun ~%11'i GPU'ları dolu kullanmaktan (enerji: 487→433 kWh), sadece ~%3'ü saat kaydırmaktan | v0 yarı dolu GPU'ya tam güç yazıyor; bu etki abartılı. v3'teki batch çalışma noktaları (düşük yük = düşük güç) bunu düzeltecek. Makalede iki etki **ayrı ayrı** raporlanmalı. |
+| 2026-12-13 | Türkiye'de gün içi CI farkı zayıf (saatlik ort. 390–463), günler arası fark büyük (trace haftası 282–452) | Karbon kazancı için uzun slack (24–72 saat) gerekiyor; E2 deneyinin ana mesajı bu olacak |
+| | | |
+
+---
+
+## 12. Sıradaki Adım
+
+➡️ **Faz 2 devam:** v0'ı oyuncak örnekle elle doğrula → v1 (model seçimi + kalite tabanı; kalite skorları Qwen3 teknik raporundan) → v2 (bellek + model geçişi) → v3 (batch çalışma noktaları + güç tavanı).

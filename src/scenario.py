@@ -1,0 +1,70 @@
+"""Build optimization instances from the processed real data.
+
+Workload: Azure trace hours (UTC) are shifted to Türkiye local time (UTC+3) and aligned
+with the same calendar hours of the EPİAŞ carbon-intensity series (12–18 May 2024).
+
+Each trace hour h produces up to two jobs:
+  * an interactive job  (fraction 1-beta of the demand): r = d = h, cannot be shifted;
+  * a deferrable batch job (fraction beta):             r = h, d = h + slack.
+The horizon is extended by `slack` hours after the last arrival (no new jobs arrive
+there, but real CI values are used), so late jobs keep their full slack.
+
+Scale: the trace volume is multiplied so that the mean demand equals
+`utilization` x cluster capacity (the absolute Azure volume is far larger than a
+single small cluster; the *shape* of the demand is what we keep).
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+
+from model_milp import Instance
+
+ROOT = Path(__file__).resolve().parents[1]
+PROC = ROOT / "data" / "processed"
+
+
+def load_inputs():
+    wl = pd.read_csv(PROC / "azure_hourly.csv", parse_dates=["hour"]).set_index("hour")
+    wl.index = wl.index.tz_convert("Europe/Istanbul")
+    ci = pd.read_csv(PROC / "carbon_intensity_2024.csv")
+    ci["time"] = pd.to_datetime(ci["time"], utc=True).dt.tz_convert("Europe/Istanbul")
+    ci = ci.set_index("time")["ci_gco2_per_kwh"]
+    ops = pd.read_csv(PROC / "operating_points.csv")
+    return wl, ci, ops
+
+
+def operating_point(ops: pd.DataFrame, model: str, gpu: str, batch: int, num_gpus: int = 1):
+    row = ops[(ops.model == model) & (ops.gpu == gpu) & (ops.max_batch == batch)
+              & (ops.num_gpus == num_gpus)]
+    if len(row) != 1:
+        raise ValueError(f"operating point not unique/found: {model} {gpu} bs={batch}")
+    return row.iloc[0]
+
+
+def build_instance(slack: int, beta: float = 0.5, utilization: float = 0.5,
+                   n_gpus: int = 8, model: str = "Qwen/Qwen3-14B", gpu: str = "H100",
+                   batch: int = 256, ci_offset_days: int = 0) -> Instance:
+    wl, ci, ops = load_inputs()
+    op = operating_point(ops, model, gpu, batch)
+    cap_per_slot = op.throughput_tok_s * 3600 * n_gpus
+    demand = wl["output_tokens"].to_numpy(dtype=float)
+    demand = demand * (utilization * cap_per_slot / demand.mean())
+
+    H = len(demand)
+    start = wl.index[0] + pd.Timedelta(days=ci_offset_days)
+    ci_series = ci.loc[start:].iloc[: H + slack].to_numpy()
+    if len(ci_series) < H + slack:
+        raise ValueError("carbon series too short for this horizon")
+
+    work, rel, dl = [], [], []
+    for h, w in enumerate(demand):
+        if beta < 1:
+            work.append((1 - beta) * w); rel.append(h); dl.append(h)
+        if beta > 0:
+            work.append(beta * w); rel.append(h); dl.append(h + slack)
+    return Instance(np.array(work), np.array(rel), np.array(dl), ci_series,
+                    float(op.power_w), float(op.throughput_tok_s), n_gpus)
