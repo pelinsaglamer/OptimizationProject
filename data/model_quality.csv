@@ -1,0 +1,5 @@
+model,arena_hard,mmlu_redux,gpqa_diamond,source,verified
+Qwen/Qwen3-8B,79.6,79.5,39.3,"Qwen Team, Qwen3 Technical Report, arXiv:2505.09388, Table 18 (non-thinking)",no
+Qwen/Qwen3-14B,86.3,82.0,54.8,"Qwen Team, Qwen3 Technical Report, arXiv:2505.09388, Table 16 (non-thinking)",no
+Qwen/Qwen3-32B,92.8,85.7,54.6,"Qwen Team, Qwen3 Technical Report, arXiv:2505.09388, Table 14 (non-thinking)",no
+Qwen/Qwen3-30B-A3B-Instruct-2507,88.0,84.1,54.8,"Qwen Team, Qwen3 Technical Report, arXiv:2505.09388, Table 16 (non-thinking; NOTE: report evaluates the original Qwen3-30B-A3B, ML.ENERGY measures the 2507 Instruct release)",no

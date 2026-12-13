@@ -172,12 +172,14 @@ optimization2/
 - [x] Azure 2024 trace'i indir, saatlik toplama → `data/processed/azure_hourly.csv` (168 saat, 27,3 M istek)
 - [ ] Saatlik talebi işlere dönüştür (ölçek faktörü, slack). Not: trace UTC, Türkiye UTC+3'e kaydırılacak.
 - [x] ML.ENERGY'den çalışma noktaları → `data/processed/operating_points.csv` (89 satır)
-- [ ] Model kalite tablosu (Qwen3 teknik raporundaki benchmark skorları) ve bellek tablosu
+- [x] Model kalite tablosu → `data/model_quality.csv` (Qwen3 raporu Tablo 14/16/18; sütun hizası PDF'ten elle doğrulanmalı)
+- [ ] Bellek tablosu (v2 için)
 - **Kontrol noktası:** Tüm parametreler `data/processed/` içinde, her birinin kaynağı not edilmiş.
 
 ### Faz 2 — Model (Hafta 2–4)
 - [x] v0 MILP (`src/model_milp.py`, `src/scenario.py`) gerçek veriyle çalışıyor
-- [ ] v0 için küçük oyuncak örnekle elle doğrulama
+- [x] v0 için küçük oyuncak örnekle elle doğrulama (`tests/test_models.py`)
+- [x] v1: model seçimi + kalite tabanı (Arena-Hard), oyuncak testli
 - [ ] v1, v2, v3 sürümleri
 - [ ] Olurluk testleri: tüm işler bitiyor mu, bellek aşılıyor mu (otomatik kontroller)
 - **Kontrol noktası:** v3 gerçek veriyle orta boyutlu bir örnekte çözülüyor.
@@ -245,10 +247,14 @@ optimization2/
 | 2026-12-13 | MIP boşluk toleransı %0,1 | %0,01'de son kırıntıyı kapatmak 60 sn+ sürüyor; boşluk her sonuçta raporlanacak |
 | 2026-12-13 | **İlk bulgu (v0):** 48 saat slack ile %13,8 CO₂ azalması, ama bunun ~%11'i GPU'ları dolu kullanmaktan (enerji: 487→433 kWh), sadece ~%3'ü saat kaydırmaktan | v0 yarı dolu GPU'ya tam güç yazıyor; bu etki abartılı. v3'teki batch çalışma noktaları (düşük yük = düşük güç) bunu düzeltecek. Makalede iki etki **ayrı ayrı** raporlanmalı. |
 | 2026-12-13 | Türkiye'de gün içi CI farkı zayıf (saatlik ort. 390–463), günler arası fark büyük (trace haftası 282–452) | Karbon kazancı için uzun slack (24–72 saat) gerekiyor; E2 deneyinin ana mesajı bu olacak |
+| 2026-12-13 | Kalite ölçütü: Arena-Hard (non-thinking); MMLU-Redux duyarlılık için | ML.ENERGY ölçümü sohbet iş yükü (lm-arena-chat); Arena-Hard da sohbet kalitesi |
+| 2026-12-13 | Ana model seti: Qwen3-8B / 14B / 32B; 30B-A3B yalnızca ek deney | ML.ENERGY 30B-A3B'nin **2507** sürümünü ölçmüş, rapor ise orijinal sürümü değerlendiriyor: uyumsuz |
+| 2026-12-13 | **v1 bulgusu:** Kalite tabanı 79,6→86,3 olunca CO₂ %47 artıyor (124→182 kg, slack 0); 89 ve üstü slack 0'da olursuz (32B kapasitesi yetmiyor), 24 saat slack ile 89 olurlu | E3 Pareto deneyinin ilk hali; slack kapasite darboğazını da gevşetiyor |
+| 2026-12-13 | v1 bazı örneklerde 120 sn'de %0,1–0,2 boşlukta kalıyor | Kayan ufuk (M3) gerekliliğinin ilk kanıtı |
 | | | |
 
 ---
 
 ## 12. Sıradaki Adım
 
-➡️ **Faz 2 devam:** v0'ı oyuncak örnekle elle doğrula → v1 (model seçimi + kalite tabanı; kalite skorları Qwen3 teknik raporundan) → v2 (bellek + model geçişi) → v3 (batch çalışma noktaları + güç tavanı).
+➡️ **Faz 2 devam:** v2 (bellek + model geçişi) → v3 (batch çalışma noktaları + güç tavanı).

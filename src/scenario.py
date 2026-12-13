@@ -68,3 +68,36 @@ def build_instance(slack: int, beta: float = 0.5, utilization: float = 0.5,
             work.append(beta * w); rel.append(h); dl.append(h + slack)
     return Instance(np.array(work), np.array(rel), np.array(dl), ci_series,
                     float(op.power_w), float(op.throughput_tok_s), n_gpus)
+
+
+MAIN_MODELS = ["Qwen/Qwen3-8B", "Qwen/Qwen3-14B", "Qwen/Qwen3-32B"]
+
+
+def model_specs(models=MAIN_MODELS, gpu: str = "H100", quality_col: str = "arena_hard"):
+    """Most energy-efficient measured operating point of each model on `gpu`."""
+    from model_milp import ModelSpec
+
+    _, _, ops = load_inputs()
+    qual = pd.read_csv(ROOT / "data" / "model_quality.csv").set_index("model")[quality_col]
+    specs = []
+    for m in models:
+        cand = ops[(ops.model == m) & (ops.gpu == gpu)]
+        best = cand.loc[cand.energy_j_per_tok.idxmin()]
+        specs.append(ModelSpec(m, float(best.power_w), float(best.throughput_tok_s),
+                               int(best.num_gpus), float(qual[m])))
+    return specs
+
+
+def build_instance_v1(slack: int, q_min: float, beta: float = 0.5, utilization: float = 0.5,
+                      n_gpus: int = 8, models=MAIN_MODELS, ref_model: str = "Qwen/Qwen3-14B"):
+    """Same jobs as v0 (demand scaled to `utilization` of an all-`ref_model` cluster)."""
+    from model_milp import InstanceV1
+
+    specs = model_specs(models)
+    ref = next(s for s in specs if s.name == ref_model)
+    base = build_instance(slack, beta, utilization, n_gpus, model=ref_model)
+    # build_instance scaled with ref model at its batch=256 point; rescale to the spec used here
+    _, _, ops = load_inputs()
+    ref256 = operating_point(ops, ref_model, "H100", 256).throughput_tok_s
+    work = base.work * (ref.thr_tok_s * n_gpus / ref.gpus) / (ref256 * n_gpus)
+    return InstanceV1(work, base.release, base.deadline, base.ci, specs, n_gpus, q_min)
