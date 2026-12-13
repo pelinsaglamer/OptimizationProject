@@ -3,7 +3,7 @@
 > **Çalışma başlığı (EN):** *Carbon-Aware Scheduling of Batch LLM Inference Jobs on the Turkish Grid under GPU Memory and Quality Constraints*
 >
 > **Ders:** Optimizasyon — Dönem Projesi
-> **Teslim tarihi:** `__ / __ / 2027` ← doldurun
+> **Teslim tarihi:** 13.12.2026
 
 ---
 
