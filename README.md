@@ -40,12 +40,13 @@ the graphical abstract (`abstract_graphic/`), the LaTeX tables and number macros
 | Paper item | Produced by |
 |---|---|
 | Table I (memory model) | `src/memory.py`, `src/tables.py` |
-| Table II (methods) | `experiments.py e1` |
-| Table III (ablation) | `experiments.py e7` |
-| Table IV (sensitivity) | `experiments.py sens` |
+| Table II (sensitivity) | `experiments.py sens` |
+| Table III (methods) | `experiments.py e1` |
+| Table IV (ablation) | `experiments.py e7` |
 | Fig. 1 | `figures.py f1` (EPİAŞ data) |
-| Fig. 2 / 3 | `experiments.py e2`, `figures.py f2`, `f7` |
-| Fig. 4 / 5 / 6 / 7 | `e6` / `e3` / `e5` / `e4` |
+| Fig. 2 / 3 | `e4` scalability / `e5` forecast |
+| Fig. 4 / 5 | `e2` slack (`figures.py f2`, `f7`) |
+| Fig. 6 / 7 | `e6` seasons / `e3` quality |
 
 ## Layout
 

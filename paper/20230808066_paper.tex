@@ -6,6 +6,15 @@
 \usepackage{xcolor}
 \usepackage[hidelinks]{hyperref}
 \usepackage{cite}
+\usepackage{placeins}
+\renewcommand{\topfraction}{0.9}
+\renewcommand{\dbltopfraction}{0.9}
+\renewcommand{\textfraction}{0.07}
+\renewcommand{\floatpagefraction}{0.8}
+\renewcommand{\dblfloatpagefraction}{0.8}
+\setcounter{topnumber}{3}
+\setcounter{dbltopnumber}{2}
+\setcounter{totalnumber}{5}
 \graphicspath{{../figures/}}
 
 \input{generated/numbers}
@@ -131,7 +140,23 @@ This is a mixed-integer linear program. The continuous $x$ and $s$ carry the flo
 \label{fig:ci}
 \end{figure}
 
+\input{generated/tab_sensitivity}
+
 \input{generated/tab_methods}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.9\textwidth]{f4_scalability}
+\caption{Scalability with cluster size (demand scales with $N$). The MILP gap to the LP bound shrinks as the cluster grows.}
+\label{fig:scal}
+\end{figure*}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{f5_forecast}
+\caption{Planning with a carbon forecast, paying with the true intensity (5 seeds per noise level).}
+\label{fig:forecast}
+\end{figure}
 
 \subsection{Comparison of methods}
 Table~\ref{tab:methods} lists the results. With 24\,h slack M1 emits \eOneMone{}\,kg per week and FCFS \eOneBone{}\,kg, which is \eOneSaving\,\% less. The LP bound is only \eOneLPgap\,\% below M1, so little room for improvement is left. M3 sees one day ahead and ends \eOneMthreeGap\,\% above M1. B2 emits \eOneBtwo\,kg, slightly more than FCFS. It fills the cleanest hours up to capacity and leaves partly used instances and extra start-ups in the other hours. Under a 60\,\% power cap neither baseline stays below the cap. M1 reaches \capMone\,kg. M3 needs a reserve of $r{=}0.5$ to remain feasible (\capMthree\,kg), and with $r{=}0.3$ it runs into the backlog problem from Section~IV.
@@ -142,6 +167,15 @@ Table~\ref{tab:methods} lists the results. With 24\,h slack M1 emits \eOneMone{}
 \caption{Effect of deadline slack. Most of the saving already appears with 2\,h of slack, and most of it is energy (b).}
 \label{fig:slack}
 \end{figure*}
+
+\subsection{Scalability}
+The gap between the MILP and the LP bound gets smaller as the cluster grows, from \eFourGapEight\,\% with 8 GPUs to \eFourGapSixtyFour\,\% with 64 (Fig.~\ref{fig:scal}). With 64 GPUs HiGHS proves optimality in \eFourTimeSixtyFour\,s. Rounding instance counts to integers costs relatively less in a large cluster. M3 stays \eFourRhMin--\eFourRhMax\,\% above the bound and takes \eFourRhTmin--\eFourRhTmax\,s. M1 is not slow at these sizes, so the reason to use M3 is that it does not need the whole week in advance.
+
+\subsection{Forecast error}
+The results above use the actual $\CI_t$. If M1 plans with a persistence forecast instead (the same hour of the previous day, taken from the data), it loses \eFivePersLoss\,\% (Fig.~\ref{fig:forecast}). With 30\,\% log-normal noise on $\CI_t$ it loses \eFiveSigmaLoss\,\% and is still \eFiveSigmaVsBone\,\% better than FCFS. As the next subsections show, most of the saving comes from energy, so a poor forecast cannot take much of it away.
+
+\subsection{Sensitivity}
+Start-up time, idle power and sequence length, which we could not measure, change the slack benefit by at most \sensRange{} points (Table~\ref{tab:sens}). Idle power barely matters because the optimiser turns unused GPUs off instead of keeping them idle. Utilisation has the largest effect. At 30\,\% the benefit grows to \sensUtilLow\,\%, and at 70\,\% the quality floor cannot be met without slack.
 
 \subsection{Where the saving comes from}
 Two hours of slack already give \eTwoSavTwo\,\%, and 72\,h give \eTwoSavSeventyTwo\,\% (Fig.~\ref{fig:slack}). At 24\,h the energy drops by \eTwoEnergySav\,\%. The carbon intensity of the energy used goes down only from \eTwoIntensityZero{} to \eTwoIntensitySeventyTwo{}\,g/kWh, even at 72\,h (\eTwoIntensitySav\,\%). Fig.~\ref{fig:schedule} shows what the scheduler does with the slack. It runs a few instances at large batch sizes for longer blocks and turns them off in between, while FCFS has to follow the hourly demand with partly loaded instances. Fig.~\ref{fig:ci} explains why timing helps so little on this grid. Over the day the hourly means stay between 390 and 463\,g/kWh, but they move much more from day to day and between seasons.
@@ -173,35 +207,10 @@ We replayed the same workload week against five weeks of 2024 grid data, with we
 \subsection{Quality}
 Moving the floor from the 8B level (79.6) to the 14B level (86.3) raises CO$_2$ by \eThreeLowHigh\,\%, and going on to 89 adds another \eThreeTop\,\% (Fig.~\ref{fig:pareto}). Without slack, floors above 86.3 cannot be met because the 32B model does not have enough capacity in peak hours. With 24\,h of slack part of the load moves out of the peaks and a floor of 89 becomes feasible. Slack therefore also works as extra capacity.
 
-\begin{figure*}[t]
-\centering
-\includegraphics[width=0.9\textwidth]{f4_scalability}
-\caption{Scalability with cluster size (demand scales with $N$). The MILP gap to the LP bound shrinks as the cluster grows.}
-\label{fig:scal}
-\end{figure*}
-
 \input{generated/tab_ablation}
 
 \subsection{Effect of model detail}
 A model that only shifts work in time (v0 in Table~\ref{tab:ablation}) predicts \eSevenVzero\,\% savings from 24\,h slack. The full model (v3) predicts \eSevenVthree\,\%, and v0 also puts absolute emissions \eSevenUnder\,\% too low. In v3 a partly loaded GPU can run at a smaller batch point that draws less power, and memory limits how large batches get with long contexts. Without these two effects the benefit of slack comes out about 70\,\% too high.
-
-\begin{figure}[t]
-\centering
-\includegraphics[width=\columnwidth]{f5_forecast}
-\caption{Planning with a carbon forecast, paying with the true intensity (5 seeds per noise level).}
-\label{fig:forecast}
-\end{figure}
-
-\subsection{Forecast error}
-The results above use the actual $\CI_t$. If M1 plans with a persistence forecast instead (the same hour of the previous day, taken from the data), it loses \eFivePersLoss\,\% (Fig.~\ref{fig:forecast}). With 30\,\% log-normal noise on $\CI_t$ it loses \eFiveSigmaLoss\,\% and is still \eFiveSigmaVsBone\,\% better than FCFS. Most of the saving comes from energy, so a poor forecast cannot take much of it away.
-
-\subsection{Scalability}
-The gap between the MILP and the LP bound gets smaller as the cluster grows, from \eFourGapEight\,\% with 8 GPUs to \eFourGapSixtyFour\,\% with 64 (Fig.~\ref{fig:scal}). With 64 GPUs HiGHS proves optimality in \eFourTimeSixtyFour\,s. Rounding instance counts to integers costs relatively less in a large cluster. M3 stays \eFourRhMin--\eFourRhMax\,\% above the bound and takes \eFourRhTmin--\eFourRhTmax\,s. M1 is not slow at these sizes, so the reason to use M3 is that it does not need the whole week in advance.
-
-\input{generated/tab_sensitivity}
-
-\subsection{Sensitivity}
-Start-up time, idle power and sequence length, which we could not measure, change the slack benefit by at most \sensRange{} points (Table~\ref{tab:sens}). Idle power barely matters because the optimiser turns unused GPUs off instead of keeping them idle. Utilisation has the largest effect. At 30\,\% the benefit grows to \sensUtilLow\,\%, and at 70\,\% the quality floor cannot be met without slack.
 
 %=====================================================================
 \section{Conclusion and Limitations}
@@ -210,6 +219,7 @@ We modelled deadline-constrained batch LLM inference as a MILP over time, models
 
 \textbf{Limitations.} (1) Throughput was measured by ML.ENERGY on a chat workload with about 640 output tokens per request. The Azure requests are context-heavy (\meanOut{} output tokens), so real output throughput is likely lower. (2) $\CI_t$ is an average, attributional intensity of licensed plants. It excludes unlicensed rooftop solar and imports, and a marginal-emission signal could change the timing component. (3) The emission factors are IPCC lifecycle medians, not plant-specific values. (4) Deadlines, cluster size, idle power and start-up time are assumptions, although they are swept. (5) Quality is a linear average of a single benchmark score, and interactive latency (inter-token latency grows with batch size) is not constrained. (6) We used one trace week and one GPU type. Natural next steps are latency targets for interactive traffic, mixed GPU types, marginal emission signals and uncertain arrivals.
 
+\FloatBarrier
 \bibliographystyle{IEEEtran}
 \bibliography{references}
 
