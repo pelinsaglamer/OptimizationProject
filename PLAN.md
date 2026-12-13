@@ -173,13 +173,15 @@ optimization2/
 - [ ] Saatlik talebi işlere dönüştür (ölçek faktörü, slack). Not: trace UTC, Türkiye UTC+3'e kaydırılacak.
 - [x] ML.ENERGY'den çalışma noktaları → `data/processed/operating_points.csv` (89 satır)
 - [x] Model kalite tablosu → `data/model_quality.csv` (Qwen3 raporu Tablo 14/16/18; sütun hizası PDF'ten elle doğrulanmalı)
-- [ ] Bellek tablosu (v2 için)
+- [x] Bellek tablosu: mimari değerleri HuggingFace `config.json` dosyalarından
 - **Kontrol noktası:** Tüm parametreler `data/processed/` içinde, her birinin kaynağı not edilmiş.
 
 ### Faz 2 — Model (Hafta 2–4)
 - [x] v0 MILP (`src/model_milp.py`, `src/scenario.py`) gerçek veriyle çalışıyor
 - [x] v0 için küçük oyuncak örnekle elle doğrulama (`tests/test_models.py`)
 - [x] v1: model seçimi + kalite tabanı (Arena-Hard), oyuncak testli
+- [x] v2: sıcak havuz / model başlatma (unit commitment yapısı) + boşta güç, oyuncak testli
+- [x] Bellek modeli (`src/memory.py`): ağırlık + KV-cache, ML.ENERGY maks. batch'leriyle doğrulandı
 - [ ] v1, v2, v3 sürümleri
 - [ ] Olurluk testleri: tüm işler bitiyor mu, bellek aşılıyor mu (otomatik kontroller)
 - **Kontrol noktası:** v3 gerçek veriyle orta boyutlu bir örnekte çözülüyor.
@@ -251,10 +253,15 @@ optimization2/
 | 2026-12-13 | Ana model seti: Qwen3-8B / 14B / 32B; 30B-A3B yalnızca ek deney | ML.ENERGY 30B-A3B'nin **2507** sürümünü ölçmüş, rapor ise orijinal sürümü değerlendiriyor: uyumsuz |
 | 2026-12-13 | **v1 bulgusu:** Kalite tabanı 79,6→86,3 olunca CO₂ %47 artıyor (124→182 kg, slack 0); 89 ve üstü slack 0'da olursuz (32B kapasitesi yetmiyor), 24 saat slack ile 89 olurlu | E3 Pareto deneyinin ilk hali; slack kapasite darboğazını da gevşetiyor |
 | 2026-12-13 | v1 bazı örneklerde 120 sn'de %0,1–0,2 boşlukta kalıyor | Kayan ufuk (M3) gerekliliğinin ilk kanıtı |
+| 2026-12-13 | **v2 = sıcak havuz / başlatma** (unit commitment); bellek kısıtı v3'te batch seçimini sınırlayan kısıt olarak girecek | Sabit çalışma noktasında bellek kısıtı sadece sabit bir ön filtre olurdu; zaman boyunca bağlantıyı kuran asıl yapı GPU açma/kapama |
+| 2026-12-13 | Bellek modeli doğrulaması: kapasite / ölçülen maks. batch → dizi başına 737–1011 token (4 yapılandırmada tutarlı) | Formül, ML.ENERGY'nin hangi batch'lere çıkabildiğini açıklıyor; makalede tablo olarak verilecek |
+| 2026-12-13 | Akış değişkeni token yerine iş oranı `x = y/W_j ∈ [0,1]` | Katsayılar 2e-8…2 aralığındaydı; HiGHS kök LP'yi 120 sn'de çözemedi. Ölçekleme sonrası saniyeler. Makalede "numerical scaling" olarak anılmalı. |
+| 2026-12-13 | H100 boşta gücü (`P_idle`) için güvenilir kaynak bulunamadı → varsayım (70 W), {0, 70, 150} taraması | Duyarlılık analizi |
+| 2026-12-13 | **v2 bulgusu:** `P_idle` sonucu neredeyse etkilemiyor (CO₂ farkı < %1); optimizer GPU'ları boşta bekletmek yerine kapatıp yeniden başlatıyor (haftada 29–94 başlatma). Belirleyici parametre başlatma süresi `τ` (5 dk varsayım) | E5/duyarlılık: `τ` taranmalı (5, 15, 30 dk); gerçekte vLLM soğuk başlatması dakikalar sürüyor |
 | | | |
 
 ---
 
 ## 12. Sıradaki Adım
 
-➡️ **Faz 2 devam:** v2 (bellek + model geçişi) → v3 (batch çalışma noktaları + güç tavanı).
+➡️ **Faz 2 son adım:** v3 (batch çalışma noktası seçimi + bellek kısıtı + güç tavanı). Ardından Faz 3: baseline'lar ve kayan ufuk (v1/v2'de 120 sn limitine takılan örnekler var).

@@ -153,7 +153,8 @@ def solve_v1(inst: InstanceV1, relax: bool = False, time_limit: float = 300,
     prob = pulp.LpProblem("carbon_v1", pulp.LpMinimize)
 
     windows = [range(inst.release[j], inst.deadline[j] + 1) for j in range(J)]
-    y = {(j, m, t): prob.add_variable(f"y_{j}_{m}_{t}", lowBound=0)
+    # x_{j,m,t} = y_{j,m,t} / W_j in [0,1]: fraction of job j served (keeps coefficients ~1)
+    y = {(j, m, t): prob.add_variable(f"x_{j}_{m}_{t}", lowBound=0, upBound=1)
          for j in range(J) for m in range(M) for t in windows[j]}
     z = {(j, m): prob.add_variable(f"z_{j}_{m}", lowBound=0, upBound=1, cat=cat_bin)
          for j in range(J) for m in range(M)}
@@ -167,18 +168,17 @@ def solve_v1(inst: InstanceV1, relax: bool = False, time_limit: float = 300,
 
     # Work is expressed in units of W_j inside per-job constraints for conditioning.
     for j in range(J):
-        w = inst.work[j]
-        prob += pulp.lpSum(y[j, m, t] for m in range(M) for t in windows[j]) * (1 / w) == 1
+        prob += pulp.lpSum(y[j, m, t] for m in range(M) for t in windows[j]) == 1
         prob += pulp.lpSum(z[j, m] for m in range(M)) == 1
         for m in range(M):
-            prob += pulp.lpSum(y[j, m, t] for t in windows[j]) * (1 / w) <= z[j, m]
+            prob += pulp.lpSum(y[j, m, t] for t in windows[j]) <= z[j, m]
 
     by_mt: dict[tuple[int, int], list] = {(m, t): [] for m in range(M) for t in range(T)}
     for (j, m, t), v in y.items():
-        by_mt[m, t].append(v)
+        by_mt[m, t].append((inst.work[j], v))
     for m in range(M):
         for t in range(T):
-            prob += pulp.lpSum(by_mt[m, t]) * (1 / cap[m]) <= n[m, t]
+            prob += pulp.lpSum((w / cap[m]) * v for w, v in by_mt[m, t]) <= n[m, t]
     for t in range(T):
         prob += pulp.lpSum(inst.models[m].gpus * n[m, t] for m in range(M)) <= inst.n_gpus
 
@@ -192,7 +192,7 @@ def solve_v1(inst: InstanceV1, relax: bool = False, time_limit: float = 300,
     runtime = time.perf_counter() - t0
 
     inst_mt = np.array([[n[m, t].value() or 0.0 for t in range(T)] for m in range(M)])
-    tok_mt = np.array([[sum(v.value() or 0.0 for v in by_mt[m, t]) for t in range(T)]
+    tok_mt = np.array([[sum(w * (v.value() or 0.0) for w, v in by_mt[m, t]) for t in range(T)]
                        for m in range(M)])
     zval = np.array([[z[j, m].value() or 0.0 for m in range(M)] for j in range(J)])
     q = np.array([s.quality for s in inst.models])
@@ -203,3 +203,117 @@ def solve_v1(inst: InstanceV1, relax: bool = False, time_limit: float = 300,
     energy = float((inst_mt * np.array(kwh)[:, None]).sum())
     return SolutionV1(stats.status.name, obj / 1000, energy, inst_mt, tok_mt,
                       zval.argmax(axis=1), float(share @ (zval @ q)), runtime, mip_gap)
+
+
+# ---------------------------------------------------------------------------
+# v2: + warm pool / model switching (unit-commitment structure)
+# ---------------------------------------------------------------------------
+"""
+v2 formulation (adds to v1)
+Variables k_{m,t} in {0,1,...}  warm instances of m (powered on, weights loaded)
+          s_{m,t} >= 0          instances of m started (cold start + weight load) in t
+Params    P_idle   idle power of one powered GPU (W)         [assumption, swept]
+          tau      start-up time of one instance (h): full power, no output  [assumption]
+          k_{m,-1} initial warm instances
+s.t.      n_{m,t} <= k_{m,t}                                  (only warm instances serve)
+          sum_m g_m k_{m,t} <= N                              (replaces v1 cluster constraint)
+          s_{m,t} >= k_{m,t} - k_{m,t-1}                      (start-ups)
+          sum_j y_{j,m,t} <= theta_m 3600 (n_{m,t} dt - tau s_{m,t})   (start-up eats capacity)
+Objective min sum_t CI_t sum_m [ P_m n_{m,t} dt + P_idle g_m (k_{m,t} - n_{m,t}) dt
+                                 + P_m tau s_{m,t} ] / 1000
+With P_idle = 0, tau = 0 and k unconstrained, v2 reduces to v1 (checked in tests).
+Memory: each (m, g_m, batch) operating point satisfies
+          B_m + batch * L * kappa_m <= g_m * Mem * eta
+(weights + KV cache); see src/memory.py, validated against ML.ENERGY max batch sizes.
+"""
+
+
+@dataclass
+class InstanceV2(InstanceV1):
+    p_idle_w: float = 70.0
+    start_h: float = 5 / 60
+    k0: np.ndarray | None = None   # initial warm instances per model (default 0)
+
+
+@dataclass
+class SolutionV2(SolutionV1):
+    warm: np.ndarray | None = None     # (M, T)
+    starts: np.ndarray | None = None   # (M, T)
+
+
+def solve_v2(inst: InstanceV2, relax: bool = False, time_limit: float = 300,
+             gap: float = 1e-3, msg: bool = False) -> SolutionV2:
+    J, T, M = len(inst.work), len(inst.ci), len(inst.models)
+    cat_int = "Continuous" if relax else "Integer"
+    cat_bin = "Continuous" if relax else "Binary"
+    k0 = np.zeros(M) if inst.k0 is None else np.asarray(inst.k0, dtype=float)
+    prob = pulp.LpProblem("carbon_v2", pulp.LpMinimize)
+
+    windows = [range(inst.release[j], inst.deadline[j] + 1) for j in range(J)]
+    ub = [inst.n_gpus // s.gpus for s in inst.models]
+    # x_{j,m,t} = y_{j,m,t} / W_j in [0,1]: fraction of job j served (keeps coefficients ~1)
+    y = {(j, m, t): prob.add_variable(f"x_{j}_{m}_{t}", lowBound=0, upBound=1)
+         for j in range(J) for m in range(M) for t in windows[j]}
+    z = {(j, m): prob.add_variable(f"z_{j}_{m}", lowBound=0, upBound=1, cat=cat_bin)
+         for j in range(J) for m in range(M)}
+    n = {(m, t): prob.add_variable(f"n_{m}_{t}", lowBound=0, upBound=ub[m], cat=cat_int)
+         for m in range(M) for t in range(T)}
+    k = {(m, t): prob.add_variable(f"k_{m}_{t}", lowBound=0, upBound=ub[m], cat=cat_int)
+         for m in range(M) for t in range(T)}
+    s = {(m, t): prob.add_variable(f"s_{m}_{t}", lowBound=0, upBound=ub[m])
+         for m in range(M) for t in range(T)}
+
+    dt = inst.dt_h
+    P = [sp.power_w for sp in inst.models]
+    G = [sp.gpus for sp in inst.models]
+    prob += pulp.lpSum(
+        inst.ci[t] / 1000 * (
+            P[m] * dt / 1000 * n[m, t]
+            + inst.p_idle_w * G[m] * dt / 1000 * (k[m, t] - n[m, t])
+            + P[m] * inst.start_h / 1000 * s[m, t])
+        for m in range(M) for t in range(T)) * 1000  # keep objective in gCO2
+
+    for j in range(J):
+        prob += pulp.lpSum(y[j, m, t] for m in range(M) for t in windows[j]) == 1
+        prob += pulp.lpSum(z[j, m] for m in range(M)) == 1
+        for m in range(M):
+            prob += pulp.lpSum(y[j, m, t] for t in windows[j]) <= z[j, m]
+
+    by_mt: dict[tuple[int, int], list] = {(m, t): [] for m in range(M) for t in range(T)}
+    for (j, m, t), v in y.items():
+        by_mt[m, t].append((inst.work[j], v))
+    for m in range(M):
+        cap_h = inst.models[m].thr_tok_s * 3600  # tokens per instance-hour
+        for t in range(T):
+            prob += pulp.lpSum((w / (cap_h * dt)) * v for w, v in by_mt[m, t]) \
+                <= n[m, t] - (inst.start_h / dt) * s[m, t]
+            prob += n[m, t] <= k[m, t]
+            prev = k0[m] if t == 0 else k[m, t - 1]
+            prob += s[m, t] >= k[m, t] - prev
+    for t in range(T):
+        prob += pulp.lpSum(G[m] * k[m, t] for m in range(M)) <= inst.n_gpus
+
+    share = inst.work / inst.work.sum()
+    prob += pulp.lpSum(share[j] * inst.models[m].quality * z[j, m]
+                       for j in range(J) for m in range(M)) >= inst.q_min
+
+    solver = pulp.HiGHS(msg=msg, timeLimit=time_limit, gapRel=gap)
+    t0 = time.perf_counter()
+    stats = prob.solve(solver)
+    runtime = time.perf_counter() - t0
+
+    val = lambda d: np.array([[d[m, t].value() or 0.0 for t in range(T)] for m in range(M)])  # noqa: E731
+    n_mt, k_mt, s_mt = val(n), val(k), val(s)
+    tok_mt = np.array([[sum(w * (v.value() or 0.0) for w, v in by_mt[m, t]) for t in range(T)]
+                       for m in range(M)])
+    zval = np.array([[z[j, m].value() or 0.0 for m in range(M)] for j in range(J)])
+    q = np.array([sp.quality for sp in inst.models])
+    obj = stats.objective if stats.objective is not None else float("nan")
+    mip_gap = None
+    if stats.best_bound is not None and obj:
+        mip_gap = (obj - stats.best_bound) / abs(obj)
+    Pa, Ga = np.array(P)[:, None], np.array(G)[:, None]
+    energy = float((Pa * n_mt * dt + inst.p_idle_w * Ga * (k_mt - n_mt) * dt
+                    + Pa * inst.start_h * s_mt).sum() / 1000)
+    return SolutionV2(stats.status.name, obj / 1000, energy, n_mt, tok_mt, zval.argmax(axis=1),
+                      float(share @ (zval @ q)), runtime, mip_gap, k_mt, s_mt)

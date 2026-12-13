@@ -101,3 +101,12 @@ def build_instance_v1(slack: int, q_min: float, beta: float = 0.5, utilization: 
     ref256 = operating_point(ops, ref_model, "H100", 256).throughput_tok_s
     work = base.work * (ref.thr_tok_s * n_gpus / ref.gpus) / (ref256 * n_gpus)
     return InstanceV1(work, base.release, base.deadline, base.ci, specs, n_gpus, q_min)
+
+
+def build_instance_v2(slack: int, q_min: float, p_idle_w: float = 70.0,
+                      start_h: float = 5 / 60, **kw):
+    from model_milp import InstanceV2
+
+    b = build_instance_v1(slack, q_min, **kw)
+    return InstanceV2(b.work, b.release, b.deadline, b.ci, b.models, b.n_gpus, b.q_min,
+                      p_idle_w=p_idle_w, start_h=start_h)

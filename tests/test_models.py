@@ -7,7 +7,8 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
-from model_milp import Instance, InstanceV1, ModelSpec, solve_v0, solve_v1  # noqa: E402
+from model_milp import (Instance, InstanceV1, InstanceV2, ModelSpec,  # noqa: E402
+                        solve_v0, solve_v1, solve_v2)
 
 # 1 GPU, P = 1000 W -> 1 kWh per active slot; throughput chosen so capacity = 10 tokens/slot
 THR = 10 / 3600
@@ -60,6 +61,30 @@ def test_v1_quality_floor_mixes_models():
     assert sorted(sol.choice.tolist()) == [0, 1]
     assert abs(sol.carbon_kg - 0.3) < 1e-6 and abs(sol.avg_quality - 85.0) < 1e-6
 
+
+def test_v2_reduces_to_v1_without_idle_and_startup():
+    args = (np.array([10.0, 10.0]), np.array([0, 0]), np.array([1, 0]),
+            np.array([300.0, 100.0]), _two_models(), 2, 85.0)
+    v1 = solve_v1(InstanceV1(*args))
+    v2 = solve_v2(InstanceV2(*args, p_idle_w=0.0, start_h=0.0))
+    assert abs(v1.carbon_kg - v2.carbon_kg) < 1e-6
+
+
+def test_v2_idle_power_reduces_shifting_gain():
+    # Job A must run in slot 0, job B may run in slot 0..2. CI = [300, 300, 100]. 2 GPUs warm.
+    # No idle/start-up cost: B moves to slot 2 -> 300 + 100 g = 0.4 kg.
+    # Idle 500 W, start-up 0.5 h. Options (hand-computed):
+    #   stay in slot 0 on 2 GPUs                          : 2 * 300           = 600 g
+    #   cold restart in slot 2 (needs 2 starts for 10 tok) : 300 + 2*100 + 100 = 600 g
+    #   keep 1 GPU warm-idle through slot 1, run in slot 2 : 300 + 150 + 100   = 550 g  <- optimum
+    small = [ModelSpec("small", 1000, THR, 1, 80.0)]
+    base = (np.array([10.0, 10.0]), np.array([0, 0]), np.array([0, 2]),
+            np.array([300.0, 300.0, 100.0]), small, 2, 0.0)
+    free = solve_v2(InstanceV2(*base, p_idle_w=0.0, start_h=0.0))
+    assert abs(free.carbon_kg - 0.4) < 1e-6
+    costly = solve_v2(InstanceV2(*base, p_idle_w=500.0, start_h=0.5, k0=np.array([2.0])))
+    assert abs(costly.carbon_kg - 0.55) < 1e-6
+    assert np.allclose(costly.warm[0], [1, 1, 1])
 
 if __name__ == "__main__":
     for name, fn in list(globals().items()):
