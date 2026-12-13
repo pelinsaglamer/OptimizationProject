@@ -7,8 +7,8 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
-from model_milp import (Instance, InstanceV1, InstanceV2, ModelSpec,  # noqa: E402
-                        solve_v0, solve_v1, solve_v2)
+from model_milp import (Instance, InstanceV1, InstanceV2, InstanceV3, ModelSpec,  # noqa: E402
+                        ModelV3, OpPoint, solve_v0, solve_v1, solve_v2, solve_v3)
 
 # 1 GPU, P = 1000 W -> 1 kWh per active slot; throughput chosen so capacity = 10 tokens/slot
 THR = 10 / 3600
@@ -85,6 +85,48 @@ def test_v2_idle_power_reduces_shifting_gain():
     costly = solve_v2(InstanceV2(*base, p_idle_w=500.0, start_h=0.5, k0=np.array([2.0])))
     assert abs(costly.carbon_kg - 0.55) < 1e-6
     assert np.allclose(costly.warm[0], [1, 1, 1])
+
+def test_v3_single_point_equals_v2():
+    args = (np.array([10.0, 10.0]), np.array([0, 0]), np.array([1, 0]),
+            np.array([300.0, 100.0]))
+    v2 = solve_v2(InstanceV2(*args, _two_models(), 2, 85.0, p_idle_w=50.0, start_h=0.25))
+    m3 = [ModelV3("small", 1, 80.0, [OpPoint(1, 1000, THR)]),
+          ModelV3("big", 1, 90.0, [OpPoint(1, 2000, THR)])]
+    v3 = solve_v3(InstanceV3(*args, m3, 2, 85.0, p_idle_w=50.0, start_h=0.25))
+    assert abs(v2.carbon_kg - v3.carbon_kg) < 1e-6
+
+
+def _batch_model(mem_big=10.0):
+    # low batch: 500 W, 5 tok/slot; high batch: 1000 W, 10 tok/slot (more efficient per token)
+    return [ModelV3("m", 1, 80.0, [OpPoint(8, 500, THR / 2, 5.0),
+                                   OpPoint(64, 1000, THR, mem_big)])]
+
+
+def test_v3_low_load_uses_low_batch_point():
+    # 5 tokens: the low-batch point serves it at 500 W -> 0.05 kg at CI 100
+    inst = InstanceV3(np.array([5.0]), np.array([0]), np.array([0]), np.array([100.0]),
+                      _batch_model(), 1, 0.0, p_idle_w=0.0, start_h=0.0)
+    assert abs(solve_v3(inst).carbon_kg - 0.05) < 1e-6
+
+
+def test_v3_memory_excludes_high_batch_point():
+    # 10 tokens, 2 GPUs. High-batch point needs 100 GB > 80*0.9 -> must use 2 low-batch instances
+    # (2 * 500 W) = same energy here, but the chosen points must all be batch 8.
+    inst = InstanceV3(np.array([10.0]), np.array([0]), np.array([0]), np.array([100.0]),
+                      _batch_model(mem_big=100.0), 2, 0.0, p_idle_w=0.0, start_h=0.0)
+    sol = solve_v3(inst)
+    assert ("m", 64) not in sol.batch_mix and abs(sol.batch_mix[("m", 8)] - 2) < 1e-6
+
+
+def test_v3_power_cap_forces_shift():
+    # 10 tokens in window [0,1]; CI = [100, 300]. Uncapped: 1 high-batch instance in slot 0.
+    # Cap 600 W: only low-batch instances (500 W) allowed -> 5 tok per slot, split over both.
+    base = (np.array([10.0]), np.array([0]), np.array([1]), np.array([100.0, 300.0]),
+            _batch_model(), 1, 0.0)
+    assert abs(solve_v3(InstanceV3(*base, p_idle_w=0.0, start_h=0.0)).carbon_kg - 0.1) < 1e-6
+    capped = solve_v3(InstanceV3(*base, p_idle_w=0.0, start_h=0.0, p_cap_w=600.0))
+    assert abs(capped.carbon_kg - (0.05 + 0.15)) < 1e-6
+
 
 if __name__ == "__main__":
     for name, fn in list(globals().items()):

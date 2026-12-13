@@ -317,3 +317,172 @@ def solve_v2(inst: InstanceV2, relax: bool = False, time_limit: float = 300,
                     + Pa * inst.start_h * s_mt).sum() / 1000)
     return SolutionV2(stats.status.name, obj / 1000, energy, n_mt, tok_mt, zval.argmax(axis=1),
                       float(share @ (zval @ q)), runtime, mip_gap, k_mt, s_mt)
+
+
+# ---------------------------------------------------------------------------
+# v3: + operating-point (batch size) choice, memory constraint, power cap
+# ---------------------------------------------------------------------------
+"""
+v3 formulation (adds to v2)
+Sets      B_m   measured operating points (max batch b) of model m, all on g_m GPUs
+Params    P_{m,b}, theta_{m,b}   measured power / throughput (ML.ENERGY)
+          Mem_b = B_m + b L kappa_m   memory of an instance at point b (weights + KV cache)
+          P_cap                       cluster power cap (W)
+Variables n_{m,b,t} in {0,1,...}  active instances of m at operating point b
+s.t.      sum_b n_{m,b,t} <= k_{m,t}
+          Mem_b * n_{m,b,t} <= g_m Mem eta * n_{m,b,t}      (memory; = fixing n_{m,b,t}=0
+                                                             for points that do not fit)
+          sum_j W_j x_{j,m,t} <= 3600 (dt sum_b theta_{m,b} n_{m,b,t} - tau theta_m^max s_{m,t})
+          sum_m [ sum_b P_{m,b} n_{m,b,t} + P_idle g_m (k_{m,t} - sum_b n_{m,b,t})
+                  + P_m^max (tau/dt) s_{m,t} ] <= P_cap   (power cap)
+Objective as v2 with P_m n_{m,t} replaced by sum_b P_{m,b} n_{m,b,t}.
+"""
+
+
+@dataclass
+class OpPoint:
+    batch: int
+    power_w: float
+    thr_tok_s: float
+    mem_gb: float = 0.0
+
+
+@dataclass
+class ModelV3:
+    name: str
+    gpus: int
+    quality: float
+    points: list[OpPoint]
+
+
+@dataclass
+class InstanceV3:
+    work: np.ndarray
+    release: np.ndarray
+    deadline: np.ndarray
+    ci: np.ndarray
+    models: list[ModelV3]
+    n_gpus: int
+    q_min: float
+    p_idle_w: float = 70.0
+    start_h: float = 5 / 60
+    gpu_mem_gb: float = 80.0
+    mem_eta: float = 0.9
+    p_cap_w: float | None = None
+    k0: np.ndarray | None = None
+    dt_h: float = 1.0
+
+
+@dataclass
+class SolutionV3:
+    status: str
+    carbon_kg: float
+    energy_kwh: float
+    tokens: np.ndarray        # (M, T)
+    active: np.ndarray        # (M, T) active instances (all points)
+    warm: np.ndarray          # (M, T)
+    starts: np.ndarray        # (M, T)
+    batch_mix: dict           # (m, batch) -> instance-hours
+    power_w: np.ndarray       # (T,) cluster power
+    choice: np.ndarray
+    avg_quality: float
+    runtime_s: float
+    mip_gap: float | None
+
+
+def solve_v3(inst: InstanceV3, relax: bool = False, time_limit: float = 300,
+             gap: float = 1e-3, msg: bool = False) -> SolutionV3:
+    J, T, M = len(inst.work), len(inst.ci), len(inst.models)
+    cat_int = "Continuous" if relax else "Integer"
+    cat_bin = "Continuous" if relax else "Binary"
+    k0 = np.zeros(M) if inst.k0 is None else np.asarray(inst.k0, dtype=float)
+    dt = inst.dt_h
+    prob = pulp.LpProblem("carbon_v3", pulp.LpMinimize)
+
+    # memory constraint: operating points that do not fit are fixed to zero
+    pts = {m: [b for b, p in enumerate(inst.models[m].points)
+               if p.mem_gb <= inst.models[m].gpus * inst.gpu_mem_gb * inst.mem_eta]
+           for m in range(M)}
+    for m in range(M):
+        if not pts[m]:
+            raise ValueError(f"no operating point of {inst.models[m].name} fits in memory")
+    G = [md.gpus for md in inst.models]
+    ub = [inst.n_gpus // g for g in G]
+    thr_max = [max(inst.models[m].points[b].thr_tok_s for b in pts[m]) for m in range(M)]
+    p_max = [max(inst.models[m].points[b].power_w for b in pts[m]) for m in range(M)]
+
+    windows = [range(inst.release[j], inst.deadline[j] + 1) for j in range(J)]
+    x = {(j, m, t): prob.add_variable(f"x_{j}_{m}_{t}", lowBound=0, upBound=1)
+         for j in range(J) for m in range(M) for t in windows[j]}
+    z = {(j, m): prob.add_variable(f"z_{j}_{m}", lowBound=0, upBound=1, cat=cat_bin)
+         for j in range(J) for m in range(M)}
+    n = {(m, b, t): prob.add_variable(f"n_{m}_{b}_{t}", lowBound=0, upBound=ub[m], cat=cat_int)
+         for m in range(M) for b in pts[m] for t in range(T)}
+    k = {(m, t): prob.add_variable(f"k_{m}_{t}", lowBound=0, upBound=ub[m], cat=cat_int)
+         for m in range(M) for t in range(T)}
+    s = {(m, t): prob.add_variable(f"s_{m}_{t}", lowBound=0, upBound=ub[m])
+         for m in range(M) for t in range(T)}
+
+    def power_expr(m, t):  # W
+        P = inst.models[m].points
+        act = pulp.lpSum(n[m, b, t] for b in pts[m])
+        return (pulp.lpSum(P[b].power_w * n[m, b, t] for b in pts[m])
+                + inst.p_idle_w * G[m] * (k[m, t] - act)
+                + p_max[m] * (inst.start_h / dt) * s[m, t])
+
+    prob += pulp.lpSum(inst.ci[t] * dt / 1000 * power_expr(m, t)
+                       for m in range(M) for t in range(T))
+
+    for j in range(J):
+        prob += pulp.lpSum(x[j, m, t] for m in range(M) for t in windows[j]) == 1
+        prob += pulp.lpSum(z[j, m] for m in range(M)) == 1
+        for m in range(M):
+            prob += pulp.lpSum(x[j, m, t] for t in windows[j]) <= z[j, m]
+
+    by_mt: dict[tuple[int, int], list] = {(m, t): [] for m in range(M) for t in range(T)}
+    for (j, m, t), v in x.items():
+        by_mt[m, t].append((inst.work[j], v))
+    for m in range(M):
+        ref = thr_max[m] * 3600 * dt  # tokens of one full-speed instance-slot (scaling unit)
+        P = inst.models[m].points
+        for t in range(T):
+            prob += (pulp.lpSum((w / ref) * v for w, v in by_mt[m, t])
+                     <= pulp.lpSum((P[b].thr_tok_s / thr_max[m]) * n[m, b, t] for b in pts[m])
+                     - (inst.start_h / dt) * s[m, t])
+            prob += pulp.lpSum(n[m, b, t] for b in pts[m]) <= k[m, t]
+            prev = k0[m] if t == 0 else k[m, t - 1]
+            prob += s[m, t] >= k[m, t] - prev
+    for t in range(T):
+        prob += pulp.lpSum(G[m] * k[m, t] for m in range(M)) <= inst.n_gpus
+        if inst.p_cap_w is not None:
+            prob += pulp.lpSum(power_expr(m, t) for m in range(M)) * (1 / inst.p_cap_w) <= 1
+
+    share = inst.work / inst.work.sum()
+    prob += pulp.lpSum(share[j] * inst.models[m].quality * z[j, m]
+                       for j in range(J) for m in range(M)) >= inst.q_min
+
+    solver = pulp.HiGHS(msg=msg, timeLimit=time_limit, gapRel=gap)
+    t0 = time.perf_counter()
+    stats = prob.solve(solver)
+    runtime = time.perf_counter() - t0
+
+    V = lambda v: v.value() or 0.0  # noqa: E731
+    tok = np.array([[sum(w * V(v) for w, v in by_mt[m, t]) for t in range(T)] for m in range(M)])
+    act = np.array([[sum(V(n[m, b, t]) for b in pts[m]) for t in range(T)] for m in range(M)])
+    warm = np.array([[V(k[m, t]) for t in range(T)] for m in range(M)])
+    st = np.array([[V(s[m, t]) for t in range(T)] for m in range(M)])
+    mix = {(inst.models[m].name, inst.models[m].points[b].batch):
+           sum(V(n[m, b, t]) for t in range(T)) for m in range(M) for b in pts[m]}
+    pw = np.array([sum(sum(inst.models[m].points[b].power_w * V(n[m, b, t]) for b in pts[m])
+                       + inst.p_idle_w * G[m] * (warm[m, t] - act[m, t])
+                       + p_max[m] * (inst.start_h / dt) * st[m, t] for m in range(M))
+                   for t in range(T)])
+    zval = np.array([[V(z[j, m]) for m in range(M)] for j in range(J)])
+    q = np.array([md.quality for md in inst.models])
+    obj = stats.objective if stats.objective is not None else float("nan")
+    mip_gap = None
+    if stats.best_bound is not None and obj:
+        mip_gap = (obj - stats.best_bound) / abs(obj)
+    return SolutionV3(stats.status.name, obj / 1000, float(pw.sum() * dt / 1000), tok, act,
+                      warm, st, mix, pw, zval.argmax(axis=1), float(share @ (zval @ q)),
+                      runtime, mip_gap)

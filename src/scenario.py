@@ -110,3 +110,38 @@ def build_instance_v2(slack: int, q_min: float, p_idle_w: float = 70.0,
     b = build_instance_v1(slack, q_min, **kw)
     return InstanceV2(b.work, b.release, b.deadline, b.ci, b.models, b.n_gpus, b.q_min,
                       p_idle_w=p_idle_w, start_h=start_h)
+
+
+GPUS_PER_MODEL = {"Qwen/Qwen3-8B": 1, "Qwen/Qwen3-14B": 1, "Qwen/Qwen3-32B": 2}
+AZURE_SEQ_LEN = 1738  # mean context + output tokens per request in the Azure 2024 trace
+
+
+def models_v3(models=MAIN_MODELS, gpu: str = "H100", seq_len: float = AZURE_SEQ_LEN,
+              quality_col: str = "arena_hard"):
+    """All measured operating points of each model, with memory = weights + batch*L*kappa."""
+    from memory import kv_bytes_per_token, weights_gb
+    from model_milp import ModelV3, OpPoint
+
+    _, _, ops = load_inputs()
+    qual = pd.read_csv(ROOT / "data" / "model_quality.csv").set_index("model")[quality_col]
+    out = []
+    for m in models:
+        g = GPUS_PER_MODEL[m]
+        sub = ops[(ops.model == m) & (ops.gpu == gpu) & (ops.num_gpus == g)].sort_values("max_batch")
+        pts = [OpPoint(int(r.max_batch), float(r.power_w), float(r.throughput_tok_s),
+                       weights_gb(m) + r.max_batch * seq_len * kv_bytes_per_token(m) / 1e9)
+               for r in sub.itertuples()]
+        out.append(ModelV3(m, g, float(qual[m]), pts))
+    return out
+
+
+def build_instance_v3(slack: int, q_min: float, p_idle_w: float = 70.0,
+                      start_h: float = 5 / 60, seq_len: float = AZURE_SEQ_LEN,
+                      p_cap_frac: float | None = None, **kw):
+    """p_cap_frac: power cap as a fraction of all GPUs at 700 W TDP (None = no cap)."""
+    from model_milp import InstanceV3
+
+    b = build_instance_v1(slack, q_min, **kw)
+    cap = None if p_cap_frac is None else p_cap_frac * b.n_gpus * 700.0
+    return InstanceV3(b.work, b.release, b.deadline, b.ci, models_v3(seq_len=seq_len),
+                      b.n_gpus, q_min, p_idle_w=p_idle_w, start_h=start_h, p_cap_w=cap)

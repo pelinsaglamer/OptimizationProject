@@ -181,6 +181,7 @@ optimization2/
 - [x] v0 için küçük oyuncak örnekle elle doğrulama (`tests/test_models.py`)
 - [x] v1: model seçimi + kalite tabanı (Arena-Hard), oyuncak testli
 - [x] v2: sıcak havuz / model başlatma (unit commitment yapısı) + boşta güç, oyuncak testli
+- [x] v3: batch çalışma noktası seçimi + bellek kısıtı + güç tavanı, oyuncak testli (11 test)
 - [x] Bellek modeli (`src/memory.py`): ağırlık + KV-cache, ML.ENERGY maks. batch'leriyle doğrulandı
 - [ ] v1, v2, v3 sürümleri
 - [ ] Olurluk testleri: tüm işler bitiyor mu, bellek aşılıyor mu (otomatik kontroller)
@@ -258,10 +259,14 @@ optimization2/
 | 2026-12-13 | Akış değişkeni token yerine iş oranı `x = y/W_j ∈ [0,1]` | Katsayılar 2e-8…2 aralığındaydı; HiGHS kök LP'yi 120 sn'de çözemedi. Ölçekleme sonrası saniyeler. Makalede "numerical scaling" olarak anılmalı. |
 | 2026-12-13 | H100 boşta gücü (`P_idle`) için güvenilir kaynak bulunamadı → varsayım (70 W), {0, 70, 150} taraması | Duyarlılık analizi |
 | 2026-12-13 | **v2 bulgusu:** `P_idle` sonucu neredeyse etkilemiyor (CO₂ farkı < %1); optimizer GPU'ları boşta bekletmek yerine kapatıp yeniden başlatıyor (haftada 29–94 başlatma). Belirleyici parametre başlatma süresi `τ` (5 dk varsayım) | E5/duyarlılık: `τ` taranmalı (5, 15, 30 dk); gerçekte vLLM soğuk başlatması dakikalar sürüyor |
+| 2026-12-13 | v3'te her modelin GPU sayısı sabit: 8B ve 14B → 1×H100, 32B → 2×H100 | Tek H100'de 32B en fazla batch 32 (bellek); çalışma noktası seçimi model başına tek GPU grubunda yapılıyor |
+| 2026-12-13 | Bellek kısıtında dizi uzunluğu `L` = 1738 token (Azure trace ortalaması: 1632 giriş + 106 çıkış); 760 (ML.ENERGY'nin örtük değeri) duyarlılık için | Gerçek iş yükü uzun bağlamlı → KV-cache kısıtı bağlayıcı: 8B ≤ 192, 14B ≤ 128, 32B(2 GPU) ≤ 128 |
+| 2026-12-13 | **Sınırlılık:** ML.ENERGY verimi ~640 çıkış token'lı sohbet iş yüküyle ölçülmüş; Azure istekleri bağlam ağırlıklı (106 çıkış). Gerçek verim (çıktı token/s) Azure iş yükünde muhtemelen daha düşük | Makalede açıkça yazılacak |
+| 2026-12-13 | **v3 bulguları:** (1) Bellek kısıtı (L=1738) CO₂'yi %15 artırıyor (173→199 kg, S=0). (2) Batch uyarlaması v0/v2'deki "yarı dolu GPU tam güç" yapaylığını gideriyor: 24 sa slack tasarrufu %12,5'ten **%8'e** iniyor (gerçekçi değer). (3) %60 güç tavanı slack=0'da olursuz, 24 sa slack ile olurlu → esneklik güç tavanına uyumu mümkün kılıyor. (4) Güç tavanlı örnekte 120 sn sonunda %0,59 boşluk | E1/E2/E7 için ana sonuçlar; M3 (kayan ufuk) gerekçesi güçleniyor |
 | | | |
 
 ---
 
 ## 12. Sıradaki Adım
 
-➡️ **Faz 2 son adım:** v3 (batch çalışma noktası seçimi + bellek kısıtı + güç tavanı). Ardından Faz 3: baseline'lar ve kayan ufuk (v1/v2'de 120 sn limitine takılan örnekler var).
+➡️ **Faz 3:** baseline'lar (B1 FCFS, B2 açgözlü karbon), LP gevşetmesi alt sınırı (M2) ve kayan ufuk (M3). Faz 2 tamamlandı.
