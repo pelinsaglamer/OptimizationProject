@@ -27,4 +27,36 @@ cp .env.example .env   # then fill in your free EPİAŞ account
 
 ## Reproducing the paper
 
-`scripts/run_all.sh` (coming in Phase 4) regenerates every table and figure in the paper.
+```bash
+bash scripts/run_all.sh                 # ~1.5-2 h on an 18-core Apple M5 Pro
+SKIP_DOWNLOAD=1 bash scripts/run_all.sh # reuse data/raw
+```
+
+This runs the toy tests, every experiment (`results/*.csv`), the figures (`figures/`),
+the graphical abstract (`abstract_graphic/`), the LaTeX tables and number macros
+(`paper/generated/`, so no number in the paper is typed by hand) and compiles
+`paper/main.pdf` with Tectonic.
+
+| Paper item | Produced by |
+|---|---|
+| Table I (memory model) | `src/memory.py`, `src/tables.py` |
+| Table II (methods) | `experiments.py e1` |
+| Table III (ablation) | `experiments.py e7` |
+| Table IV (sensitivity) | `experiments.py sens` |
+| Fig. 1 | `figures.py f1` (EPİAŞ data) |
+| Fig. 2 / 3 | `experiments.py e2`, `figures.py f2`, `f7` |
+| Fig. 4 / 5 / 6 / 7 | `e6` / `e3` / `e5` / `e4` |
+
+## Layout
+
+```
+src/carbon.py        EPİAŞ generation -> hourly carbon intensity
+src/workload.py      Azure trace -> hourly token demand
+src/params.py        ML.ENERGY -> measured operating points
+src/memory.py        weights + KV-cache memory model
+src/scenario.py      builds instances from processed data
+src/model_milp.py    MILP v0..v3 (PuLP + HiGHS)
+src/heuristics.py    B1 FCFS, B2 greedy, M3 rolling horizon
+src/experiments.py   E1-E7, sensitivity
+tests/test_models.py hand-checked toy instances
+```

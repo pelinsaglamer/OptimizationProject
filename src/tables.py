@@ -1,0 +1,234 @@
+"""LaTeX tables and number macros for the paper, generated from results/*.csv.
+
+Writes paper/generated/{numbers.tex, tab_*.tex}. Every number quoted in the text is a
+macro defined here, so the paper is regenerated, never hand-copied.
+"""
+
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+
+ROOT = Path(__file__).resolve().parents[1]
+RES, PROC, OUT = ROOT / "results", ROOT / "data" / "processed", ROOT / "paper" / "generated"
+sys.path.insert(0, str(ROOT / "src"))
+
+
+def pct(a, b):
+    """Saving of a relative to b, in %."""
+    return 100 * (1 - a / b)
+
+
+def numbers() -> dict[str, str]:
+    n = {}
+    ci = pd.read_csv(PROC / "carbon_intensity_2024.csv")["ci_gco2_per_kwh"]
+    n["ciMean"], n["ciMin"], n["ciMax"] = f"{ci.mean():.0f}", f"{ci.min():.0f}", f"{ci.max():.0f}"
+    n["ciHours"] = f"{len(ci):,}".replace(",", "{,}")
+    wl = pd.read_csv(PROC / "azure_hourly.csv")
+    n["nRequests"] = f"{wl.requests.sum() / 1e6:.1f}"
+    n["meanCtx"] = f"{wl.context_tokens.sum() / wl.requests.sum():.0f}"
+    n["meanOut"] = f"{wl.output_tokens.sum() / wl.requests.sum():.0f}"
+    ops = pd.read_csv(PROC / "operating_points.csv")
+    n["nOps"] = str(len(ops))
+
+    e1 = pd.read_csv(RES / "e1_methods.csv")
+    c = e1[e1.case == "Q86.3_S24"].set_index("method")
+    b1, b2, m1, lb = (c.loc["B1 FCFS"].carbon_kg, c.loc["B2 Greedy-carbon"].carbon_kg,
+                      c.loc["M1 MILP"].carbon_kg, c.loc["M2 LP bound"].carbon_kg)
+    m3 = c.loc[[i for i in c.index if i.startswith("M3") and "r=0.3" in i][0]].carbon_kg
+    n.update(eOneBone=f"{b1:.1f}", eOneBtwo=f"{b2:.1f}", eOneMone=f"{m1:.1f}",
+             eOneLB=f"{lb:.1f}", eOneSaving=f"{pct(m1, b1):.1f}",
+             eOneLPgap=f"{100 * (m1 - lb) / m1:.2f}", eOneMthreeGap=f"{100 * (m3 - m1) / m1:.1f}")
+    cap = e1[e1.case == "Q86.3_S24_cap60"].set_index("method")
+    n["capMone"] = f"{cap.loc['M1 MILP'].carbon_kg:.1f}"
+    n["capMthree"] = f"{cap.loc[[i for i in cap.index if 'r=0.5' in i][0]].carbon_kg:.1f}"
+
+    e2 = pd.read_csv(RES / "e2_slack.csv")
+    g = e2[e2.method == "M1 MILP"].set_index("slack_h")
+    bb = e2[e2.method == "B1 FCFS"].set_index("slack_h")
+    n["eTwoSavTwo"] = f"{pct(g.loc[2].carbon_kg, bb.loc[2].carbon_kg):.1f}"
+    n["eTwoSavSeventyTwo"] = f"{pct(g.loc[72].carbon_kg, bb.loc[72].carbon_kg):.1f}"
+    n["eTwoEnergySav"] = f"{pct(g.loc[24].energy_kwh, bb.loc[24].energy_kwh):.1f}"
+    n["eTwoIntensityZero"] = f"{g.loc[0].g_per_kwh:.0f}"
+    n["eTwoIntensitySeventyTwo"] = f"{g.loc[72].g_per_kwh:.0f}"
+    n["eTwoIntensitySav"] = f"{pct(g.loc[72].g_per_kwh, bb.loc[72].g_per_kwh):.1f}"
+
+    e3 = pd.read_csv(RES / "e3_pareto.csv")
+    p = e3[e3.slack_h == 24].set_index("q_min")
+    n["eThreeLowHigh"] = f"{100 * (p.loc[86.3].carbon_kg / p.loc[79.6].carbon_kg - 1):.0f}"
+    n["eThreeTop"] = f"{100 * (p.loc[89.0].carbon_kg / p.loc[86.3].carbon_kg - 1):.0f}"
+
+    e4 = pd.read_csv(RES / "e4_scalability.csv")
+    m = e4[e4.method == "M1 MILP"].set_index("n_gpus")
+    r = e4[e4.method != "M1 MILP"].set_index("n_gpus")
+    n.update(eFourGapEight=f"{m.loc[8].gap_to_lp_pct:.2f}",
+             eFourGapSixtyFour=f"{m.loc[64].gap_to_lp_pct:.2f}",
+             eFourTimeSixtyFour=f"{m.loc[64].runtime_s:.0f}",
+             eFourRhMin=f"{r.gap_to_lp_pct.min():.1f}", eFourRhMax=f"{r.gap_to_lp_pct.max():.1f}",
+             eFourRhTmin=f"{r.runtime_s.min():.0f}", eFourRhTmax=f"{r.runtime_s.max():.0f}")
+
+    e5 = pd.read_csv(RES / "e5_forecast.csv")
+    perf = e5[e5.forecast == "perfect"].realized_kg.iloc[0]
+    pers = e5[e5.forecast.str.startswith("persistence")].realized_kg.iloc[0]
+    fb1 = e5[e5.forecast.str.startswith("B1")].realized_kg.iloc[0]
+    s3 = e5[(e5.forecast == "lognormal noise") & (e5.sigma == 0.3)].realized_kg.mean()
+    n.update(eFivePersLoss=f"{100 * (pers / perf - 1):.1f}",
+             eFiveSigmaLoss=f"{100 * (s3 / perf - 1):.1f}", eFiveSigmaVsBone=f"{pct(s3, fb1):.1f}")
+
+    e6 = pd.read_csv(RES / "e6_seasons.csv")
+    n.update(eSixMin=f"{e6.saving_pct.min():.1f}", eSixMax=f"{e6.saving_pct.max():.1f}",
+             eSixEmin=f"{e6.energy_saving_pct.min():.1f}", eSixEmax=f"{e6.energy_saving_pct.max():.1f}",
+             eSixCIlow=f"{e6.ci_mean.min():.0f}", eSixCIhigh=f"{e6.ci_mean.max():.0f}")
+
+    e7 = pd.read_csv(RES / "e7_ablation.csv").set_index("version")
+    n.update(eSevenVzero=f"{e7.loc['v0'].saving_pct:.1f}", eSevenVthree=f"{e7.loc['v3'].saving_pct:.1f}",
+             eSevenUnder=f"{pct(e7.loc['v0'].co2_s0_kg, e7.loc['v3'].co2_s0_kg):.0f}")
+
+    s = pd.read_csv(RES / "sensitivity.csv")
+    u = s[s.param == "utilization"].set_index("value")
+    n["sensUtilLow"] = f"{u.loc[0.3].slack_saving_pct:.1f}"
+    others = s[s.param.isin(["start_h", "p_idle_w", "seq_len"])]
+    n["sensRange"] = f"{others.slack_saving_pct.max() - others.slack_saving_pct.min():.1f}"
+    return n
+
+
+def write_numbers():
+    lines = ["% generated by src/tables.py -- do not edit"]
+    for k, v in numbers().items():
+        lines.append(f"\\newcommand{{\\{k}}}{{{v}}}")
+    (OUT / "numbers.tex").write_text("\n".join(lines) + "\n")
+
+
+def _fmt(x, d=1):
+    return "--" if x is None or (isinstance(x, float) and not np.isfinite(x)) else f"{x:.{d}f}"
+
+
+def tab_methods():
+    e1 = pd.read_csv(RES / "e1_methods.csv")
+    cases = {"Q86.3_S24": r"$\bar Q{=}86.3$", "Q84_S24": r"$\bar Q{=}84$",
+             "Q86.3_S24_cap60": r"60\,\% cap"}
+    rows = []
+    for case, label in cases.items():
+        d = e1[e1.case == case]
+        first = True
+        for _, r in d.iterrows():
+            name = (r.method.replace("M3 Rolling(24/24, r=0.3)", "M3 RH ($r{=}0.3$)")
+                    .replace("M3 Rolling(24/24, r=0.5)", "M3 RH ($r{=}0.5$)")
+                    .replace("Greedy-carbon", "Greedy").replace("M2 LP bound", "M2 LP bound"))
+            co2 = _fmt(r.carbon_kg) if r.feasible else r"infeas."
+            gap = "" if pd.isna(r.mip_gap_pct) else f" ({r.mip_gap_pct:.2f})"
+            q = _fmt(r.avg_quality, 1) if r.feasible and not pd.isna(r.avg_quality) else "--"
+            t = _fmt(r.runtime_s, 1) + gap
+            rows.append(f"{label if first else ''} & {name} & {co2} & {q} & {t} \\\\")
+            first = False
+        rows.append(r"\midrule")
+    body = "\n".join(rows[:-1])
+    (OUT / "tab_methods.tex").write_text(rf"""\begin{{table}}[t]
+\centering
+\caption{{Methods on the trace week (8$\times$H100, slack 24\,h). Runtime in s; MIP gap in \% in brackets. ``infeas.'' = violates the GPU count or the power cap.}}
+\label{{tab:methods}}
+\footnotesize
+\setlength{{\tabcolsep}}{{3pt}}
+\begin{{tabular}}{{llrrr}}
+\toprule
+Case & Method & CO$_2$ (kg) & Quality & Time (s) \\
+\midrule
+{body}
+\bottomrule
+\end{{tabular}}
+\end{{table}}
+""")
+
+
+def tab_ablation():
+    e7 = pd.read_csv(RES / "e7_ablation.csv")
+    desc = {"v0": "time shifting, 1 model", "v1": "+ model choice, quality floor",
+            "v2": "+ warm pool, start-ups", "v3": "+ batch points, memory, cap"}
+    rows = [f"{r.version} & {desc[r.version]} & {r.co2_s0_kg:.1f} & {r.co2_s24_kg:.1f} & "
+            f"{r.saving_pct:.1f} & {r.energy_saving_pct:.1f} \\\\" for r in e7.itertuples()]
+    (OUT / "tab_ablation.tex").write_text(rf"""\begin{{table}}[t]
+\centering
+\caption{{Ablation: each modelling layer and the CO$_2$ benefit of 24\,h slack it predicts ($\bar Q{{=}}86.3$).}}
+\label{{tab:ablation}}
+\footnotesize
+\setlength{{\tabcolsep}}{{3pt}}
+\begin{{tabular}}{{llrrrr}}
+\toprule
+ & Model & \multicolumn{{2}}{{c}}{{CO$_2$ (kg)}} & \multicolumn{{2}}{{c}}{{Saving (\%)}} \\
+ & & $S{{=}}0$ & $S{{=}}24$ & CO$_2$ & energy \\
+\midrule
+{chr(10).join(rows)}
+\bottomrule
+\end{{tabular}}
+\end{{table}}
+""")
+
+
+def tab_sensitivity():
+    s = pd.read_csv(RES / "sensitivity.csv")
+    names = {"start_h": r"start-up time $\tau$ (min)", "p_idle_w": r"idle power $P^{\mathrm{idle}}$ (W)",
+             "seq_len": r"sequence length $L$ (tok)", "beta": r"deferrable share $\beta$",
+             "utilization": r"mean utilisation"}
+    rows, last = [], None
+    for r in s.itertuples():
+        v = r.value * 60 if r.param == "start_h" else r.value
+        vs = f"{v:.0f}" if r.param in ("start_h", "p_idle_w", "seq_len") else f"{v:.2f}"
+        base = (r.param, round(r.value, 3)) in {("start_h", round(5 / 60, 3)), ("p_idle_w", 70.0),
+                                                 ("seq_len", 1738.0), ("beta", 0.5), ("utilization", 0.5)}
+        vs = rf"\textbf{{{vs}}}" if base else vs
+        label = names[r.param] if r.param != last else ""
+        last = r.param
+        sl = "infeas." if pd.isna(r.slack_saving_pct) else f"{r.slack_saving_pct:.1f}"
+        rows.append(f"{label} & {vs} & {_fmt(r.m1_s24_kg)} & {sl} & {r.vs_b1_saving_pct:.1f} \\\\")
+    (OUT / "tab_sensitivity.tex").write_text(rf"""\begin{{table}}[t]
+\centering
+\caption{{One-at-a-time sensitivity (M1, $\bar Q{{=}}86.3$). Savings of slack 24\,h vs.\ slack 0 and vs.\ B1. Bold: base case. ``infeas.'': slack 0 cannot meet the quality floor.}}
+\label{{tab:sens}}
+\footnotesize
+\setlength{{\tabcolsep}}{{3pt}}
+\begin{{tabular}}{{lrrrr}}
+\toprule
+Parameter & Value & CO$_2$ (kg) & vs.\ $S{{=}}0$ (\%) & vs.\ B1 (\%) \\
+\midrule
+{chr(10).join(rows)}
+\bottomrule
+\end{{tabular}}
+\end{{table}}
+""")
+
+
+def tab_memory():
+    from memory import validation_table
+    v = validation_table()
+    rows = [f"{r.model.split('/')[-1].replace('Qwen3-', '')} & {r.num_gpus} & {r.weights_gb:.1f} & {r.kv_kib_per_token:.0f} & "
+            f"{r.kv_capacity_ktok:.0f} & {r.measured_max_batch} & {r.implied_tokens_per_seq:.0f} \\\\"
+            for r in v.itertuples()]
+    (OUT / "tab_memory.tex").write_text(rf"""\begin{{table}}[t]
+\centering
+\caption{{Memory model vs.\ measured maximum batch on H100-80GB ($\eta{{=}}0.9$). The implied tokens per sequence is consistent across configurations.}}
+\label{{tab:memory}}
+\footnotesize
+\setlength{{\tabcolsep}}{{3pt}}
+\begin{{tabular}}{{lrrrrrr}}
+\toprule
+Model & $g$ & $\omega_m$ & $\kappa_m$ & KV cap. & max & tok/ \\
+ & & (GB) & (KiB/tok) & (k tok) & $b$ & seq \\
+\midrule
+{chr(10).join(rows)}
+\bottomrule
+\end{{tabular}}
+\end{{table}}
+""")
+
+
+if __name__ == "__main__":
+    OUT.mkdir(parents=True, exist_ok=True)
+    write_numbers()
+    tab_methods()
+    tab_ablation()
+    tab_sensitivity()
+    tab_memory()
+    print((OUT / "numbers.tex").read_text())

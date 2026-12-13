@@ -160,7 +160,7 @@ optimization2/
 
 ### Faz 0 — Kurulum (Hafta 1)
 - [x] Yerel git deposu, `requirements.txt`, klasör yapısı
-- [ ] GitHub'a yükleme (uzak depo)
+- [x] GitHub'a yükleme: https://github.com/pelinsaglamer/OptimizationProject
 - [x] Python ortamı (Python 3.12 venv: pandas, numpy, pulp, highspy, matplotlib)
 - [ ] Overleaf'te IEEE şablonu
 
@@ -198,30 +198,31 @@ optimization2/
 - [x] E2–E7 + duyarlılık (`results/*.csv`)
 - [x] `scripts/run_all.sh` (tek komut)
 - [x] Şekiller f1–f7 (`figures/*.pdf`), çakışma kontrolü yapıldı. Doğrulanmış kategorik palet + işaretçi/çizgi stili (gri baskıda okunur)
-- [ ] LaTeX tabloları (E1, E7, duyarlılık)
+- [x] LaTeX tabloları + sayı makroları (`src/tables.py` → `paper/generated/`)
 
 ### Faz 5 — Yazım (Hafta 6–8)
-- [ ] III ve IV (model hazır olunca hemen yazılabilir, Hafta 4'ten başlanabilir)
-- [ ] V ve VI
-- [ ] I, II, VII, Abstract
-- [ ] Grafiksel özet
-- [ ] README: kurulum + tekrar üretme talimatı
+- [x] Taslak: tüm bölümler (`paper/main.tex`, 6 sayfa, özet 249 kelime)
+- [x] Grafiksel özet (`abstract_graphic/`, `src/graphical_abstract.py`)
+- [x] README: kurulum + tekrar üretme + tablo/şekil eşlemesi
+- [x] Kaynakça: 18 girdi, Crossref/arXiv/yayıncı sayfasından doğrulandı
+- [x] Yazar bilgileri (bölüm adı "Computer Engineering" varsayıldı — kontrol edilecek)
+- [ ] Kullanıcı okuması ve düzeltmeler
 
 ### Faz 6 — Son Kontrol (Hafta 8)
 - [ ] Temiz ortamda `run_all.sh` → makaledeki sayılarla birebir aynı mı?
 - [ ] 10 sayfa sınırı, IEEE formatı, kaynakça tutarlılığı
-- [ ] Tüm kaynakların doğrulanması (künye, yıl, mekan)
+- [x] Tüm kaynakların doğrulanması (künye, yıl, mekan)
 
 ---
 
 ## 9. Literatür (doğrulanacak başlangıç listesi)
 
-- [ ] Wiesner ve ark., "Let's Wait Awhile: How Temporal Workload Shifting Can Reduce Carbon Emissions in the Cloud", Middleware 2021
-- [ ] Radovanović ve ark., "Carbon-Aware Computing for Datacenters", IEEE Trans. Power Systems, 2022
-- [ ] Kwon ve ark., "Efficient Memory Management for LLM Serving with PagedAttention" (vLLM), SOSP 2023
-- [ ] Patel ve ark., "Splitwise: Efficient Generative LLM Inference Using Phase Splitting", ISCA 2024
-- [ ] Stojkovic ve ark., "DynamoLLM", HPCA 2025
-- [ ] ML.ENERGY / Zeus (Chung ve ark.)
+- [x] Wiesner ve ark., "Let's Wait Awhile: How Temporal Workload Shifting Can Reduce Carbon Emissions in the Cloud", Middleware 2021
+- [x] Radovanović ve ark., "Carbon-Aware Computing for Datacenters", IEEE Trans. Power Systems, 2022
+- [x] Kwon ve ark., "Efficient Memory Management for LLM Serving with PagedAttention" (vLLM), SOSP 2023
+- [x] Patel ve ark., "Splitwise: Efficient Generative LLM Inference Using Phase Splitting", ISCA 2024
+- [x] Stojkovic ve ark., "DynamoLLM", HPCA 2025
+- [x] ML.ENERGY / Zeus (Chung ve ark.)
 - [ ] Yenilik kontrolü: Google Scholar'da "carbon-aware LLM inference scheduling" aramasının sonuçlarını not et
 
 ---
@@ -279,10 +280,12 @@ optimization2/
 | 2026-12-13 | E4: M1'in boşluğu küme büyüdükçe küçülüyor (%0,41→0,12; 64 GPU'da 20 sn'de optimal); M3 LP'ye %1,3–1,9 uzak, 40–110 sn. M3'ün asıl değeri çevrimiçi kullanım (tam hafta öngörüsü gerekmez) | Hız iddiası abartılmamalı |
 | 2026-12-13 | E3: kalite 79,6→86,3 CO₂'yi +%48 artırıyor; 86,3 üstü çok dik (89'da +%49 daha), slack 0'da 86,3 üstü olursuz | Pareto |
 | 2026-12-13 | Duyarlılık: τ, P_idle, L sonucu ±1 puan değiştiriyor; doluluk %30'da tasarruf %11,5'e çıkıyor, %70'te slack 0 olursuz | Sağlam sonuç; doluluk asıl belirleyici |
+| 2026-12-13 | Emisyon faktörleri IPCC AR5 Tablo A.III.2 (s. 1335) ile doğrulandı; petrol tabloda yok → 650 varsayımı, etkisi < 1 g/kWh (üretimin %0,23'ü) | Makalede belirtildi |
+| 2026-12-13 | Makaledeki tüm sayılar `paper/generated/numbers.tex` makrolarından | Elle kopyalama hatası olmasın; deneyler yenilenince makale de yenilenir |
 | | | |
 
 ---
 
 ## 12. Sıradaki Adım
 
-➡️ **Faz 5 (yazım):** LaTeX tabloları (E1, E7, duyarlılık) → IEEE şablonunda III–IV → V–VI → I, II, VII, özet → grafiksel özet. Literatür doğrulaması.
+➡️ **Faz 6:** Kullanıcı taslağı okur; yazar bilgileri; GitHub'a yükleme; temiz ortamda `run_all.sh` ile son doğrulama.

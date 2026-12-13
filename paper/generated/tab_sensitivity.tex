@@ -1,0 +1,27 @@
+\begin{table}[t]
+\centering
+\caption{One-at-a-time sensitivity (M1, $\bar Q{=}86.3$). Savings of slack 24\,h vs.\ slack 0 and vs.\ B1. Bold: base case. ``infeas.'': slack 0 cannot meet the quality floor.}
+\label{tab:sens}
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lrrrr}
+\toprule
+Parameter & Value & CO$_2$ (kg) & vs.\ $S{=}0$ (\%) & vs.\ B1 (\%) \\
+\midrule
+start-up time $\tau$ (min) & \textbf{5} & 183.0 & 7.9 & 8.4 \\
+ & 15 & 185.2 & 7.6 & 8.3 \\
+ & 30 & 186.7 & 7.9 & 9.6 \\
+idle power $P^{\mathrm{idle}}$ (W) & 0 & 181.4 & 8.4 & 9.3 \\
+ & \textbf{70} & 183.0 & 7.9 & 8.4 \\
+ & 150 & 183.0 & 7.9 & 8.4 \\
+sequence length $L$ (tok) & 760 & 160.1 & 7.5 & 9.2 \\
+ & \textbf{1738} & 183.0 & 7.9 & 8.4 \\
+deferrable share $\beta$ & 0.25 & 184.9 & 7.0 & 7.5 \\
+ & \textbf{0.50} & 183.0 & 7.9 & 8.4 \\
+ & 0.75 & 181.7 & 8.6 & 9.1 \\
+mean utilisation & 0.30 & 109.6 & 11.5 & 12.3 \\
+ & \textbf{0.50} & 183.0 & 7.9 & 8.4 \\
+ & 0.70 & 258.7 & infeas. & 6.0 \\
+\bottomrule
+\end{tabular}
+\end{table}

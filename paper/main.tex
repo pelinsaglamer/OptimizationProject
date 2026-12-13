@@ -1,0 +1,208 @@
+\documentclass[conference]{IEEEtran}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{xcolor}
+\usepackage[hidelinks]{hyperref}
+\usepackage{cite}
+\graphicspath{{../figures/}}
+
+\input{generated/numbers}
+
+\newcommand{\CI}{\mathrm{CI}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\Z}{\mathbb{Z}}
+
+\begin{document}
+
+\title{Carbon-Aware Scheduling of Batch LLM Inference\\on the Turkish Grid: A Mixed-Integer Programming Approach}
+
+\author{\IEEEauthorblockN{Pelin Sa\u{g}lamer}
+\IEEEauthorblockA{Department of Computer Engineering\\
+Akdeniz University, Antalya, T\"urkiye\\
+20230808066@ogr.akdeniz.edu.tr}}
+
+\maketitle
+
+\begin{abstract}
+Large language model (LLM) inference is a growing share of data-centre electricity use. Much of it, such as document summarisation, labelling and offline evaluation, tolerates delay. How much CO$_2$ can be saved by deciding \emph{when}, on \emph{which model} and at \emph{which batch size} such jobs run? We formulate this as a mixed-integer linear program (MILP) that chooses, hour by hour, warm GPU instances, start-ups, the model per job and a measured batch-size operating point, subject to deadlines, GPU memory (weights plus KV cache), a power cap and a quality floor. All inputs are real data: \ciHours{} hours of 2024 generation by source from the Turkish market operator (EP\.{I}A\c{S}), a one-week Azure LLM inference trace with \nRequests{}\,M requests, and \nOps{} measured power and throughput points of Qwen3 models on H100 GPUs from the ML.ENERGY benchmark. The model is solved exactly with HiGHS (within 0.1--0.4\,\% of the LP bound) and with a rolling-horizon method for online use. Against first-come-first-served scheduling, the optimiser reduces weekly CO$_2$ by \eSixMin--\eSixMax\,\% in all five seasons tested. The savings are robust to carbon-forecast error. Critically, about three quarters of the saving comes from energy (\eSixEmin--\eSixEmax\,\%), via batching and consolidation that deadline slack makes possible. Shifting work to cleaner hours contributes only 2--3 points, because the Turkish grid's carbon intensity varies more across days and seasons than within a day. A greedy ``run in the cleanest hours'' heuristic is even worse than doing nothing. Simplified models that ignore start-ups and batch-dependent power overstate the benefit by 70\,\%.
+\end{abstract}
+
+\begin{IEEEkeywords}
+carbon-aware computing, LLM inference, mixed-integer linear programming, scheduling, unit commitment, rolling horizon, energy efficiency
+\end{IEEEkeywords}
+
+%=====================================================================
+\section{Introduction}
+%=====================================================================
+Serving LLMs is now a major workload in data centres. Its energy cost depends strongly on how requests are batched on the GPU. The ML.ENERGY measurements we use show that Qwen3-14B on one H100 needs 0.71\,J per output token at batch 8 but 0.11\,J at batch 256~\cite{chung2025mlenergy}. Its carbon cost also depends on \emph{when} the energy is drawn. In 2024 the hourly carbon intensity of the Turkish grid ranged from \ciMin{} to \ciMax{}\,gCO$_2$/kWh (mean \ciMean), as Fig.~\ref{fig:ci} shows.
+
+Not all inference is interactive. Batch jobs such as offline summarisation, data labelling, synthetic-data generation and model evaluation have deadlines of hours or days. This flexibility can be used in two ways. Jobs can be shifted to cleaner hours (\emph{carbon-aware scheduling}~\cite{wiesner2021wait,radovanovic2022carbon}), and work can be packed into fewer, fuller GPUs (\emph{energy-aware batching}~\cite{stojkovic2025dynamollm}). The two interact. Waiting for a clean hour may force a larger burst that needs more GPU start-ups. A higher-quality model costs more energy per token. GPU memory limits how large a batch can be, and so how efficient an instance is.
+
+\textbf{Contribution.} (i) We formulate deadline-constrained batch LLM inference as a MILP with unit-commitment structure. It combines model selection under a quality floor, measured batch-size operating points, a weights-plus-KV-cache memory constraint, start-up losses and a power cap. (ii) Every input is real data, and we validate the memory model against measured batch limits. (iii) We compare exact MILP, LP bound, rolling horizon and two baselines. (iv) We critically decompose the savings and show that, on the Turkish grid, most of the benefit is energy, not carbon timing. Models that ignore start-ups and batch-dependent power substantially overstate it.
+
+%=====================================================================
+\section{Related Work}
+%=====================================================================
+\emph{Carbon-aware computing.} Temporal shifting of delay-tolerant cloud jobs to low-carbon hours was quantified by Wiesner et al.~\cite{wiesner2021wait}. Google deploys carbon-intelligent scheduling that shapes the daily capacity of its data centres~\cite{radovanovic2022carbon}. For ML inference, Clover trades model quality for carbon~\cite{li2023clover}, carbon-aware quality adaptation does the same for energy-intensive services~\cite{wiesner2025quality}, and EcoServe designs carbon-aware AI inference systems~\cite{li2025ecoserve}. We examine a grid whose daily cycle is weak (Fig.~\ref{fig:ci}).
+
+\emph{LLM serving efficiency.} vLLM's PagedAttention makes KV-cache memory the binding resource for batch size~\cite{kwon2023vllm}. Splitwise~\cite{patel2024splitwise} and DynamoLLM~\cite{stojkovic2025dynamollm} reconfigure inference clusters for performance and energy. DynamoLLM also released the week-long Azure trace we use. Zeus~\cite{you2023zeus} and the ML.ENERGY benchmark~\cite{chung2025mlenergy} measure GPU energy across configurations.
+
+\emph{Optimisation.} Turning GPU instances on and off with start-up costs is a unit-commitment problem~\cite{padhy2004unit,knueven2020unit}, a classical MILP in power systems. Rolling-horizon re-optimisation is the standard way to run such models online. Our work joins these threads: an MILP over time, models and batch points, built from measured data.
+
+%=====================================================================
+\section{Problem Formulation}
+%=====================================================================
+\subsection{Setting}
+A cluster of $N$ identical GPUs (H100-80GB) serves jobs over hourly slots $t\in\mathcal T=\{0,\dots,T-1\}$, $\Delta=1$\,h. Job $j\in\mathcal J$ has work $W_j$ (output tokens), release $r_j$ and deadline $d_j$. It may be served in any slot of its window $\mathcal T_j=\{r_j,\dots,d_j\}$, by exactly one model $m\in\mathcal M$ with quality score $q_m$. Model $m$ runs as instances of $g_m$ GPUs (tensor parallel). Each instance runs at one measured operating point $b\in\mathcal B_m$ (a maximum batch size), with average power $P_{mb}$ (W) and throughput $\theta_{mb}$ (tokens/s). $\CI_t$ is the grid carbon intensity.
+
+\subsection{Decision variables}
+\begin{itemize}
+\item $x_{jmt}\in[0,1]$: fraction of job $j$ served by model $m$ in slot $t$;
+\item $z_{jm}\in\{0,1\}$: job $j$ is assigned to model $m$;
+\item $n_{mbt}\in\Z_{\ge0}$: active instances of $m$ at operating point $b$;
+\item $k_{mt}\in\Z_{\ge0}$: warm instances of $m$ (powered on, weights loaded);
+\item $s_{mt}\ge0$: instances of $m$ started in slot $t$.
+\end{itemize}
+
+\subsection{Objective}
+Cluster power in slot $t$ is
+\begin{equation}
+\begin{aligned}
+\Pi_t=\sum_{m}\Big[&\sum_{b}P_{mb}n_{mbt}+P^{\mathrm{idle}}g_m\big(k_{mt}-\textstyle\sum_b n_{mbt}\big)\\
+&+P^{\max}_m\tfrac{\tau}{\Delta}s_{mt}\Big],
+\end{aligned}
+\end{equation}
+the sum of active power, idle power of warm but unused GPUs, and start-up energy (an instance draws full power for $\tau$ while loading weights). We minimise weekly emissions
+\begin{equation}
+\min\ \sum_{t\in\mathcal T}\CI_t\,\Pi_t\,\Delta .
+\end{equation}
+
+\subsection{Constraints}
+\begin{align}
+&\textstyle\sum_{m}\sum_{t\in\mathcal T_j}x_{jmt}=1 && \forall j \label{c:complete}\\
+&\textstyle\sum_{t\in\mathcal T_j}x_{jmt}\le z_{jm},\quad \sum_m z_{jm}=1 && \forall j,m \label{c:single}\\
+&\textstyle\sum_{j}W_jx_{jmt}\le 3600\Delta\big(\sum_b\theta_{mb}n_{mbt} && \notag\\
+&\hspace{9em}-\tfrac{\tau}{\Delta}\theta^{\max}_m s_{mt}\big) && \forall m,t \label{c:cap}\\
+&\textstyle\sum_{b}n_{mbt}\le k_{mt} && \forall m,t \label{c:warm}\\
+&s_{mt}\ge k_{mt}-k_{m,t-1} && \forall m,t \label{c:start}\\
+&\textstyle\sum_{m}g_mk_{mt}\le N && \forall t \label{c:gpus}\\
+&n_{mbt}=0\ \text{if}\ \omega_m+bL\kappa_m>\eta g_m\mathrm{Mem} && \forall m,b,t \label{c:mem}\\
+&\Pi_t\le P^{\mathrm{cap}} && \forall t \label{c:pcap}\\
+&\textstyle\sum_{j}W_j\sum_m q_mz_{jm}\ge \bar Q\sum_jW_j . && \label{c:quality}
+\end{align}
+\eqref{c:complete} completes every job inside its window (release and deadline). \eqref{c:single} uses one model per job. \eqref{c:cap} bounds served tokens by the capacity of active instances, minus the time lost to start-ups. \eqref{c:warm}--\eqref{c:gpus} form the unit-commitment part: only warm instances serve, starts are counted, and the cluster has $N$ GPUs. \eqref{c:mem} is the memory constraint: the weights $\omega_m$ plus the KV cache of $b$ sequences of $L$ tokens, at $\kappa_m$ bytes per token, must fit in a fraction $\eta$ of the instance's memory. \eqref{c:pcap} is the cluster power cap. \eqref{c:quality} is a token-weighted average-quality floor; without it the optimum would always use the smallest model.
+
+\subsection{Problem class}
+This is a mixed-integer linear program. The continuous $x$ and $s$ carry the flows. The binaries $z$ form a knapsack-type constraint \eqref{c:quality}, and the general integers $n,k$ give the unit-commitment structure, so the problem is NP-hard in general. For the trace week with three models and 24\,h slack it has about 13\,k continuous, 1\,k binary and 4.8\,k integer variables. Two modelling choices matter in practice. First, using integer \emph{counts} $n,k$ of identical instances instead of one binary per GPU removes symmetry. Second, writing the flows as job fractions $x_{jmt}=y_{jmt}/W_j$ keeps all coefficients near 1. With raw token counts the coefficients spanned $2\cdot10^{-8}$ to $2$, and HiGHS could not solve even the root LP in 120\,s.
+
+%=====================================================================
+\section{Method}
+%=====================================================================
+\textbf{M1: exact MILP.} We build the model in PuLP and solve it with HiGHS~\cite{huangfu2018highs} (branch-and-cut, relative gap 0.1\,\%). Constraint \eqref{c:mem} is applied as variable fixing before the solve. Branch-and-cut fits the structure: the LP relaxation is tight (Section~\ref{sec:results}), so the bound proves near-optimality quickly.
+
+\textbf{M2: LP relaxation.} Relaxing all integrality gives a lower bound. We report every heuristic's gap to it.
+
+\textbf{M3: rolling horizon.} M1 assumes the whole week's arrivals are known. Online, every $\sigma=24$\,h we solve the MILP for the jobs released in the next 24\,h (up to their deadlines) and commit the first 24\,h. The warm state $k$ is carried over, and models of partly served jobs stay fixed. Three details were needed for correctness. (a) The quality floor is \emph{cumulative}: it includes jobs decided in earlier windows; a per-window floor was violated when windows overlapped. (b) If HiGHS finds no incumbent within 20\,s, we use \emph{relax-and-fix}: solve the LP, round $z$, repair the quality floor greedily, and re-solve with $z$ fixed. (c) A myopic window pushes work towards the end of its horizon, which the next window inherits. Under a tight power cap this backlog made later windows infeasible. We therefore plan only a share $1-r$ of the capacity beyond the committed slots.
+
+\textbf{Baselines.} \emph{B1 FCFS} runs every job at release on the cheapest single model that meets the floor. \emph{B2 Greedy-carbon} places zero-slack jobs first, then deferrable jobs in earliest-deadline order, each into the lowest-$\CI$ slots of its window, up to full capacity. Both are scored with the \emph{same} cost model. A greedy dispatcher turns their token plans into instances, batch points and start-ups (full instances at the largest feasible batch, plus the cheapest point covering the remainder).
+
+%=====================================================================
+\section{Experimental Setup}
+%=====================================================================
+\textbf{Carbon intensity.} We use hourly real-time generation by source for all \ciHours{} hours of 2024 from the EP\.{I}A\c{S} Transparency Platform~\cite{epias}. Lifecycle emission factors are the medians of IPCC AR5 Table A.III.2~\cite{ipcc2014annex3}; lignite uses the coal factor. Fuel oil is not in that table: it is 0.23\,\% of 2024 generation, and any factor between 490 and 900\,g/kWh changes mean $\CI_t$ by less than 1\,g/kWh, so we use 650. $\CI_t$ is the generation-weighted mean, excluding net imports.
+
+\textbf{Workload.} The Azure LLM inference trace~\cite{azuredataset,stojkovic2025dynamollm} has \nRequests{}\,M conversation requests from 12--18 May 2024, with mean context \meanCtx{} and \meanOut{} output tokens. We aggregate it per hour, shift it to local time (UTC+3) and align it with the same calendar week of $\CI_t$. Each hour yields an interactive job (share $1-\beta$, no slack) and a deferrable batch job (share $\beta=0.5$, slack $S$). The trace has no deadlines, so $S$ is a scenario parameter. Volume is scaled so that mean demand is 50\,\% of the capacity of an all-14B cluster.
+
+\textbf{Models and hardware model.} We use Qwen3-8B, 14B and 32B~\cite{qwen3report} in bfloat16. Quality is the non-thinking Arena-Hard score (79.6, 86.3, 92.8). Power and throughput come from the \nOps{} ML.ENERGY measurements~\cite{chung2025mlenergy,mlenergyleaderboard}; we use all batch points on 1$\times$H100 (8B, 14B) and 2$\times$H100 (32B). Weights and $\kappa_m$ follow from each model's published architecture. Table~\ref{tab:memory} shows that the memory model reproduces the measured batch limits with a consistent 740--1010 tokens per sequence. With the trace's mean length $L{=}1738$, constraint \eqref{c:mem} caps batch at 192 (8B) and 128 (14B, 32B). Assumptions that are not data are swept in Table~\ref{tab:sens}: idle power $P^{\mathrm{idle}}{=}70$\,W, start-up $\tau{=}5$\,min, $\eta{=}0.9$, $N{=}8$.
+
+\input{generated/tab_memory}
+
+\textbf{Platform.} Python 3.12, PuLP 4.3.1, HiGHS 1.16.1. Apple M5 Pro (18 cores). MILP time limit 300\,s (sweeps 120\,s). One script (\texttt{scripts/run\_all.sh}) regenerates every number, table and figure from the raw data.
+
+%=====================================================================
+\section{Results and Discussion}\label{sec:results}
+%=====================================================================
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{f1_carbon_intensity}
+\caption{Carbon intensity of the Turkish grid, 2024 (EP\.{I}A\c{S}). The daily cycle is weak; levels differ strongly between days and seasons.}
+\label{fig:ci}
+\end{figure}
+
+\input{generated/tab_methods}
+
+\textbf{Methods (Table~\ref{tab:methods}).} With 24\,h slack, M1 emits \eOneMone{}\,kg per week against \eOneBone{}\,kg for FCFS, a \eOneSaving\,\% reduction. It is within \eOneLPgap\,\% of the LP bound, so the relaxation is tight and the solution is essentially optimal. The rolling horizon M3 is within \eOneMthreeGap\,\% of M1 without knowing the whole week in advance. The greedy carbon heuristic B2 (\eOneBtwo\,kg) is \emph{worse than FCFS}. It fills the cleanest hours to capacity and leaves partially used instances and extra start-ups elsewhere. Under a 60\,\% power cap neither baseline is feasible. M1 finds \capMone\,kg, and M3 needs a capacity reserve $r{=}0.5$ to stay feasible (\capMthree\,kg). With $r{=}0.3$ it runs into the myopic backlog described in Section~IV.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.9\textwidth]{f2_slack}
+\caption{Effect of deadline slack. Most of the saving appears with only 2\,h of slack, and it is mostly an energy saving (b).}
+\label{fig:slack}
+\end{figure*}
+
+\textbf{Where does the saving come from? (Fig.~\ref{fig:slack}).} Two hours of slack already give \eTwoSavTwo\,\% and 72\,h give \eTwoSavSeventyTwo\,\%. At 24\,h, energy falls by \eTwoEnergySav\,\%. The average carbon intensity of the energy used falls only from \eTwoIntensityZero{} to \eTwoIntensitySeventyTwo{}\,g/kWh even at 72\,h (\eTwoIntensitySav\,\%). The mechanism is visible in Fig.~\ref{fig:schedule}. With slack, the optimiser runs fewer instances at large, efficient batch sizes for longer blocks and switches them off between blocks. FCFS must follow the hourly demand curve with partly loaded instances. Fig.~\ref{fig:ci} explains why timing alone helps so little: the Turkish daily cycle is flat (hourly means 390--463\,g/kWh), while day-to-day and seasonal differences are large.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.9\textwidth]{f7_schedule}
+\caption{Cluster power over the trace week, FCFS vs.\ MILP (slack 24\,h), with grid carbon intensity below.}
+\label{fig:schedule}
+\end{figure*}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{f6_seasons}
+\caption{Saving of M1 over FCFS for the same workload week under the grid of five weeks of 2024.}
+\label{fig:seasons}
+\end{figure}
+
+\textbf{Seasons (Fig.~\ref{fig:seasons}).} The workload week was replayed against five weeks of 2024 carbon intensity, with weekly means from \eSixCIlow{} to \eSixCIhigh\,g/kWh. CO$_2$ savings stay in a narrow band of \eSixMin--\eSixMax\,\%, and the energy part is \eSixEmin--\eSixEmax\,\% in every season. The result is therefore not an artefact of one week.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{f3_pareto}
+\caption{Carbon--quality trade-off. Above the 14B level only the 2-GPU 32B model raises quality; without slack the floor becomes infeasible.}
+\label{fig:pareto}
+\end{figure}
+
+\textbf{Quality (Fig.~\ref{fig:pareto}).} Raising the floor from the 8B level (79.6) to the 14B level (86.3) costs +\eThreeLowHigh\,\% CO$_2$. Going on to 89 costs a further +\eThreeTop\,\%. With zero slack, floors above 86.3 are infeasible because the 32B model lacks peak-hour capacity. Slack shifts load away from peaks and makes them feasible. Slack is thus a capacity resource, not only a carbon one.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.9\textwidth]{f4_scalability}
+\caption{Scalability with cluster size (demand scales with $N$). The MILP gap to the LP bound shrinks as the cluster grows.}
+\label{fig:scal}
+\end{figure*}
+
+\input{generated/tab_ablation}
+
+\textbf{Does model detail matter? (Table~\ref{tab:ablation}).} A pure time-shifting model (v0) predicts \eSevenVzero\,\% savings from 24\,h slack; the full model predicts \eSevenVthree\,\%. v0 also underestimates absolute emissions by \eSevenUnder\,\%. The difference comes from v3's realism: partly loaded GPUs can run at smaller, lower-power batch points, and memory limits large batches under long contexts. Ignoring these overstates the benefit by about 70\,\%.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{f5_forecast}
+\caption{Planning with a carbon forecast, paying with the true intensity (5 seeds per noise level).}
+\label{fig:forecast}
+\end{figure}
+
+\textbf{Forecast error (Fig.~\ref{fig:forecast}).} M1 uses the true $\CI_t$. Planning with a persistence forecast (same hour of the previous day, real data) loses only \eFivePersLoss\,\%. Even 30\,\% log-normal noise loses \eFiveSigmaLoss\,\% and still beats FCFS by \eFiveSigmaVsBone\,\%. This robustness follows from the previous finding: most of the saving does not depend on the forecast.
+
+\textbf{Scalability (Fig.~\ref{fig:scal}).} The MILP's gap to the LP bound \emph{shrinks} with cluster size, from \eFourGapEight\,\% at 8 GPUs to \eFourGapSixtyFour\,\% at 64. At 64 GPUs the solver proves optimality in \eFourTimeSixtyFour\,s, because integer rounding of instance counts matters less in a large cluster. M3 stays \eFourRhMin--\eFourRhMax\,\% above the bound in \eFourRhTmin--\eFourRhTmax\,s. Its value is online operation without week-ahead knowledge, not speed.
+
+\input{generated/tab_sensitivity}
+
+\textbf{Sensitivity (Table~\ref{tab:sens}).} The parameters we could not measure (start-up time, idle power, sequence length) change the slack benefit by at most \sensRange{} points. Idle power hardly matters because the optimiser switches GPUs off rather than idling them. Utilisation matters most: at 30\,\% the benefit rises to \sensUtilLow\,\%, and at 70\,\% zero slack becomes infeasible.
+
+%=====================================================================
+\section{Conclusion and Limitations}
+%=====================================================================
+We modelled deadline-constrained batch LLM inference as a MILP over time, models, batch points and warm GPUs, built entirely from real data, and solved it near-optimally. On the Turkish grid it saves \eSixMin--\eSixMax\,\% CO$_2$ against FCFS in every season. The main lesson is critical rather than celebratory. Most of the gain is \emph{energy} that slack makes available through batching and consolidation. Carbon timing adds only 2--3 points on a grid with a flat daily cycle, and naive carbon-greedy scheduling is counter-productive. Studies that model only time shifting overstate the benefit.
+
+\textbf{Limitations.} (1) Throughput was measured by ML.ENERGY on a chat workload with about 640 output tokens per request. The Azure requests are context-heavy (\meanOut{} output tokens), so real output throughput is likely lower. (2) $\CI_t$ is an average, attributional intensity of licensed plants. It excludes unlicensed rooftop solar and imports, and a marginal-emission signal could change the timing component. (3) The emission factors are IPCC lifecycle medians, not plant-specific values. (4) Deadlines, cluster size, idle power and start-up time are assumptions, although they are swept. (5) Quality is a linear average of a single benchmark score, and interactive latency (inter-token latency grows with batch size) is not constrained. (6) One trace week and one GPU type. Future work: latency SLOs for interactive traffic, heterogeneous GPUs, marginal emission signals and stochastic arrivals.
+
+\bibliographystyle{IEEEtran}
+\bibliography{references}
+
+\end{document}

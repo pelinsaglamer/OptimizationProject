@@ -1,12 +1,12 @@
 source,gco2_per_kwh,reference,verified
-coal,820,"IPCC AR5 WGIII Annex III, Table A.III.2, lifecycle median (coal PC)",no
-lignite,820,"IPCC AR5 WGIII Annex III (coal PC; lignite not separated)",no
-natural_gas,490,"IPCC AR5 WGIII Annex III, lifecycle median (gas combined cycle)",no
-oil,650,"TO VERIFY: not in AR5 Annex III medians; value used by Electricity Maps methodology",no
-biomass,230,"IPCC AR5 WGIII Annex III, lifecycle median (biomass dedicated)",no
-geothermal,38,"IPCC AR5 WGIII Annex III, lifecycle median",no
-hydro,24,"IPCC AR5 WGIII Annex III, lifecycle median",no
-solar,48,"IPCC AR5 WGIII Annex III, lifecycle median (solar PV utility)",no
-wind,11,"IPCC AR5 WGIII Annex III, lifecycle median (wind onshore)",no
-nuclear,12,"IPCC AR5 WGIII Annex III, lifecycle median",no
-waste_heat,0,"Assumption: recovered waste heat, no additional fuel burned",no
+coal,820,"IPCC AR5 WGIII Annex III, Table A.III.2, p. 1335, lifecycle median, coal PC",yes
+lignite,820,"Coal PC factor (IPCC AR5 Table A.III.2 does not separate lignite) -- assumption",yes
+natural_gas,490,"IPCC AR5 WGIII Annex III, Table A.III.2, p. 1335, lifecycle median, gas combined cycle",yes
+oil,650,"Not in IPCC AR5 Table A.III.2; assumed. Oil is 0.23% of 2024 generation; any value in [490, 900] changes mean CI by < 1 g/kWh",assumption
+biomass,230,"IPCC AR5 WGIII Annex III, Table A.III.2, p. 1335, lifecycle median, biomass dedicated",yes
+geothermal,38,"IPCC AR5 WGIII Annex III, Table A.III.2, p. 1335, lifecycle median",yes
+hydro,24,"IPCC AR5 WGIII Annex III, Table A.III.2, p. 1335, lifecycle median",yes
+solar,48,"IPCC AR5 WGIII Annex III, Table A.III.2, p. 1335, lifecycle median, solar PV utility",yes
+wind,11,"IPCC AR5 WGIII Annex III, Table A.III.2, p. 1335, lifecycle median, wind onshore",yes
+nuclear,12,"IPCC AR5 WGIII Annex III, Table A.III.2, p. 1335, lifecycle median",yes
+waste_heat,0,"Assumption: recovered waste heat, no additional fuel burned",assumption

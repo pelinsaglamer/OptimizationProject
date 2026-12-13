@@ -1,0 +1,18 @@
+\begin{table}[t]
+\centering
+\caption{Ablation: each modelling layer and the CO$_2$ benefit of 24\,h slack it predicts ($\bar Q{=}86.3$).}
+\label{tab:ablation}
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{llrrrr}
+\toprule
+ & Model & \multicolumn{2}{c}{CO$_2$ (kg)} & \multicolumn{2}{c}{Saving (\%)} \\
+ & & $S{=}0$ & $S{=}24$ & CO$_2$ & energy \\
+\midrule
+v0 & time shifting, 1 model & 182.4 & 158.2 & 13.3 & 11.1 \\
+v1 & + model choice, quality floor & 182.4 & 158.2 & 13.3 & 11.1 \\
+v2 & + warm pool, start-ups & 183.0 & 160.2 & 12.5 & 10.6 \\
+v3 & + batch points, memory, cap & 198.8 & 183.0 & 7.9 & 6.0 \\
+\bottomrule
+\end{tabular}
+\end{table}

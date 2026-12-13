@@ -17,4 +17,11 @@ $PY src/memory.py
 $PY tests/test_models.py                 # hand-checked toy instances
 $PY src/experiments.py e1 e2 e3 e4 e5 e6 e7 sens
 $PY src/figures.py
-echo "done: results/*.csv, figures/*.pdf"
+$PY src/graphical_abstract.py
+$PY src/tables.py > /dev/null            # paper/generated/*.tex (numbers + tables)
+if command -v tectonic > /dev/null; then
+  (cd paper && tectonic -X compile main.tex)
+else
+  echo "tectonic not found: compile paper/main.tex with pdflatex+bibtex or Overleaf"
+fi
+echo "done: results/*.csv, figures/*.pdf, abstract_graphic/, paper/main.pdf"

@@ -1,0 +1,33 @@
+\begin{table}[t]
+\centering
+\caption{Methods on the trace week (8$\times$H100, slack 24\,h). Runtime in s; MIP gap in \% in brackets. ``infeas.'' = violates the GPU count or the power cap.}
+\label{tab:methods}
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{llrrr}
+\toprule
+Case & Method & CO$_2$ (kg) & Quality & Time (s) \\
+\midrule
+$\bar Q{=}86.3$ & B1 FCFS & 199.9 & 86.3 & 0.0 \\
+ & B2 Greedy & 200.8 & 86.3 & 0.0 \\
+ & M3 RH ($r{=}0.3$) & 184.1 & 86.3 & 3.5 \\
+ & M3 RH ($r{=}0.5$) & 184.3 & 86.3 & 2.8 \\
+ & M1 MILP & 183.0 & 86.3 & 5.8 (0.09) \\
+ & M2 LP bound & 182.5 & -- & 0.2 \\
+\midrule
+$\bar Q{=}84$ & B1 FCFS & 199.9 & 86.3 & 0.0 \\
+ & B2 Greedy & 200.8 & 86.3 & 0.0 \\
+ & M3 RH ($r{=}0.3$) & 164.0 & 84.0 & 125.7 \\
+ & M3 RH ($r{=}0.5$) & 164.1 & 84.0 & 108.7 \\
+ & M1 MILP & 161.5 & 84.0 & 300.3 (0.15) \\
+ & M2 LP bound & 160.9 & -- & 0.2 \\
+\midrule
+60\,\% cap & B1 FCFS & infeas. & -- & 0.0 \\
+ & B2 Greedy & infeas. & -- & 0.0 \\
+ & M3 RH ($r{=}0.3$) & infeas. & -- & 35.2 \\
+ & M3 RH ($r{=}0.5$) & 193.5 & 86.3 & 40.5 \\
+ & M1 MILP & 190.1 & 86.3 & 300.3 (0.37) \\
+ & M2 LP bound & 184.2 & -- & 0.2 \\
+\bottomrule
+\end{tabular}
+\end{table}

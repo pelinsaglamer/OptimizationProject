@@ -1,0 +1,18 @@
+\begin{table}[t]
+\centering
+\caption{Memory model vs.\ measured maximum batch on H100-80GB ($\eta{=}0.9$). The implied tokens per sequence is consistent across configurations.}
+\label{tab:memory}
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lrrrrrr}
+\toprule
+Model & $g$ & $\omega_m$ & $\kappa_m$ & KV cap. & max & tok/ \\
+ & & (GB) & (KiB/tok) & (k tok) & $b$ & seq \\
+\midrule
+14B & 1 & 29.6 & 160 & 259 & 256 & 1011 \\
+32B & 1 & 65.6 & 256 & 24 & 32 & 763 \\
+32B & 2 & 65.6 & 256 & 299 & 384 & 779 \\
+8B & 1 & 16.4 & 144 & 377 & 512 & 737 \\
+\bottomrule
+\end{tabular}
+\end{table}
