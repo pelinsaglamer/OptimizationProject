@@ -371,6 +371,10 @@ class InstanceV3:
     p_cap_w: float | None = None
     k0: np.ndarray | None = None
     dt_h: float = 1.0
+    fixed_choice: np.ndarray | None = None   # (J,) model index fixed for job j, -1 = free
+    q_weight: np.ndarray | None = None       # (J,) weights of the quality floor (default W_j)
+    q_fixed: tuple[float, float] = (0.0, 0.0)  # (sum W, sum W*q) of jobs decided outside
+    slot_cap_frac: np.ndarray | None = None  # (T,) usable share of capacity per slot (default 1)
 
 
 @dataclass
@@ -388,6 +392,7 @@ class SolutionV3:
     avg_quality: float
     runtime_s: float
     mip_gap: float | None
+    job_slot: np.ndarray | None = None   # (J, T) tokens of job j served in slot t
 
 
 def solve_v3(inst: InstanceV3, relax: bool = False, time_limit: float = 300,
@@ -438,6 +443,8 @@ def solve_v3(inst: InstanceV3, relax: bool = False, time_limit: float = 300,
         prob += pulp.lpSum(z[j, m] for m in range(M)) == 1
         for m in range(M):
             prob += pulp.lpSum(x[j, m, t] for t in windows[j]) <= z[j, m]
+        if inst.fixed_choice is not None and inst.fixed_choice[j] >= 0:
+            prob += z[j, int(inst.fixed_choice[j])] == 1
 
     by_mt: dict[tuple[int, int], list] = {(m, t): [] for m in range(M) for t in range(T)}
     for (j, m, t), v in x.items():
@@ -446,8 +453,10 @@ def solve_v3(inst: InstanceV3, relax: bool = False, time_limit: float = 300,
         ref = thr_max[m] * 3600 * dt  # tokens of one full-speed instance-slot (scaling unit)
         P = inst.models[m].points
         for t in range(T):
+            frac = 1.0 if inst.slot_cap_frac is None else float(inst.slot_cap_frac[t])
             prob += (pulp.lpSum((w / ref) * v for w, v in by_mt[m, t])
-                     <= pulp.lpSum((P[b].thr_tok_s / thr_max[m]) * n[m, b, t] for b in pts[m])
+                     <= pulp.lpSum((frac * P[b].thr_tok_s / thr_max[m]) * n[m, b, t]
+                                   for b in pts[m])
                      - (inst.start_h / dt) * s[m, t])
             prob += pulp.lpSum(n[m, b, t] for b in pts[m]) <= k[m, t]
             prev = k0[m] if t == 0 else k[m, t - 1]
@@ -457,9 +466,15 @@ def solve_v3(inst: InstanceV3, relax: bool = False, time_limit: float = 300,
         if inst.p_cap_w is not None:
             prob += pulp.lpSum(power_expr(m, t) for m in range(M)) * (1 / inst.p_cap_w) <= 1
 
-    share = inst.work / inst.work.sum()
-    prob += pulp.lpSum(share[j] * inst.models[m].quality * z[j, m]
-                       for j in range(J) for m in range(M)) >= inst.q_min
+    # quality floor, cumulative over jobs decided earlier (rolling horizon) and jobs here:
+    #   (sum_fixed W q + sum_j w_j sum_m q_m z_jm) >= Qbar (sum_fixed W + sum_j w_j)
+    qw = inst.work if inst.q_weight is None else inst.q_weight
+    fw, fwq = inst.q_fixed
+    norm = qw.sum() + fw
+    share = qw / qw.sum() if qw.sum() > 0 else qw
+    if norm > 0:
+        prob += pulp.lpSum((qw[j] / norm) * inst.models[m].quality * z[j, m]
+                           for j in range(J) for m in range(M)) >= inst.q_min - fwq / norm
 
     solver = pulp.HiGHS(msg=msg, timeLimit=time_limit, gapRel=gap)
     t0 = time.perf_counter()
@@ -479,10 +494,13 @@ def solve_v3(inst: InstanceV3, relax: bool = False, time_limit: float = 300,
                    for t in range(T)])
     zval = np.array([[V(z[j, m]) for m in range(M)] for j in range(J)])
     q = np.array([md.quality for md in inst.models])
+    job_slot = np.zeros((J, T))
+    for (j, m, t), v in x.items():
+        job_slot[j, t] += inst.work[j] * V(v)
     obj = stats.objective if stats.objective is not None else float("nan")
     mip_gap = None
     if stats.best_bound is not None and obj:
         mip_gap = (obj - stats.best_bound) / abs(obj)
     return SolutionV3(stats.status.name, obj / 1000, float(pw.sum() * dt / 1000), tok, act,
                       warm, st, mix, pw, zval.argmax(axis=1), float(share @ (zval @ q)),
-                      runtime, mip_gap)
+                      runtime, mip_gap, job_slot)

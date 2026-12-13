@@ -1,0 +1,2 @@
+machine,processor,cpu_count,system,python,pulp,highspy
+arm64,arm,18,macOS-26.5.1-arm64-arm-64bit,3.12.15,4.3.1,1.16.1

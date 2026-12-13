@@ -128,6 +128,36 @@ def test_v3_power_cap_forces_shift():
     assert abs(capped.carbon_kg - (0.05 + 0.15)) < 1e-6
 
 
+def test_fcfs_and_greedy_on_toy():
+    from heuristics import fcfs, greedy_carbon
+    # one model, 1 GPU, 10 tok/slot at 1000 W. Job A (10 tok) at slot 0 fixed; job B window [0,2].
+    m = [ModelV3("m", 1, 80.0, [OpPoint(64, 1000, THR, 1.0)])]
+    inst = InstanceV3(np.array([10.0, 10.0]), np.array([0, 0]), np.array([0, 2]),
+                      np.array([300.0, 200.0, 100.0]), m, 2, 0.0, p_idle_w=0.0, start_h=0.0)
+    assert abs(fcfs(inst).carbon_kg - 0.6) < 1e-9          # both in slot 0
+    g = greedy_carbon(inst)
+    assert g.feasible and abs(g.carbon_kg - 0.4) < 1e-9    # B moved to cleanest slot 2
+
+
+def test_rolling_horizon_matches_milp_and_keeps_quality():
+    from heuristics import rolling_horizon
+    rng = np.random.default_rng(0)
+    T = 12
+    rel = np.repeat(np.arange(T), 2)
+    dl = rel + np.tile([0, 4], T)
+    work = rng.uniform(2, 8, size=2 * T)
+    ci = np.concatenate([rng.uniform(100, 500, size=T), rng.uniform(100, 500, size=4)])
+    inst = InstanceV3(work, rel, dl, ci, [
+        ModelV3("small", 1, 80.0, [OpPoint(8, 500, THR / 2, 1.0), OpPoint(64, 1000, THR, 1.0)]),
+        ModelV3("big", 1, 90.0, [OpPoint(8, 900, THR / 2, 1.0), OpPoint(64, 1800, THR, 1.0)])],
+        4, 85.0, p_idle_w=50.0, start_h=0.1)
+    full = solve_v3(inst, gap=1e-6)
+    rh = rolling_horizon(inst, step=4, lookahead=4, gap=1e-6)
+    assert rh.feasible and rh.avg_quality >= 85.0 - 1e-6
+    assert full.carbon_kg <= rh.carbon_kg + 1e-6           # MILP is a lower bound on M3
+    assert rh.carbon_kg <= 1.10 * full.carbon_kg           # and M3 is close on this toy
+
+
 if __name__ == "__main__":
     for name, fn in list(globals().items()):
         if name.startswith("test_"):

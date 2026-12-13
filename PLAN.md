@@ -188,9 +188,9 @@ optimization2/
 - **Kontrol noktası:** v3 gerçek veriyle orta boyutlu bir örnekte çözülüyor.
 
 ### Faz 3 — Yöntemler ve Baseline'lar (Hafta 4–5)
-- [ ] B1 FCFS, B2 açgözlü
-- [ ] M2 LP gevşetmesi
-- [ ] M3 kayan ufuk
+- [x] B1 FCFS, B2 açgözlü (`src/heuristics.py`, ortak `dispatch` maliyet modeli)
+- [x] M2 LP gevşetmesi
+- [x] M3 kayan ufuk + relax-and-fix yedeği + kapasite payı (`reserve`)
 - **Kontrol noktası:** E1 tablosunun ilk hali.
 
 ### Faz 4 — Deneyler (Hafta 5–6)
@@ -263,10 +263,15 @@ optimization2/
 | 2026-12-13 | Bellek kısıtında dizi uzunluğu `L` = 1738 token (Azure trace ortalaması: 1632 giriş + 106 çıkış); 760 (ML.ENERGY'nin örtük değeri) duyarlılık için | Gerçek iş yükü uzun bağlamlı → KV-cache kısıtı bağlayıcı: 8B ≤ 192, 14B ≤ 128, 32B(2 GPU) ≤ 128 |
 | 2026-12-13 | **Sınırlılık:** ML.ENERGY verimi ~640 çıkış token'lı sohbet iş yüküyle ölçülmüş; Azure istekleri bağlam ağırlıklı (106 çıkış). Gerçek verim (çıktı token/s) Azure iş yükünde muhtemelen daha düşük | Makalede açıkça yazılacak |
 | 2026-12-13 | **v3 bulguları:** (1) Bellek kısıtı (L=1738) CO₂'yi %15 artırıyor (173→199 kg, S=0). (2) Batch uyarlaması v0/v2'deki "yarı dolu GPU tam güç" yapaylığını gideriyor: 24 sa slack tasarrufu %12,5'ten **%8'e** iniyor (gerçekçi değer). (3) %60 güç tavanı slack=0'da olursuz, 24 sa slack ile olurlu → esneklik güç tavanına uyumu mümkün kılıyor. (4) Güç tavanlı örnekte 120 sn sonunda %0,59 boşluk | E1/E2/E7 için ana sonuçlar; M3 (kayan ufuk) gerekçesi güçleniyor |
+| 2026-12-13 | Kayan ufukta kalite tabanı **kümülatif** (önceki pencerelerde kesinleşen işler dahil) | Pencere başına taban örtüşen pencerelerde ihlale yol açıyordu (83,89 < 84) |
+| 2026-12-13 | M3 pencere toleransı %0,5, süre 20 sn | %0,1'de her pencere 60 sn'ye takılıyordu; M3'ün amacı sınırlı süre |
+| 2026-12-13 | M3'e yedek: **relax-and-fix** (LP → model seçimini yuvarla + kaliteyi onar → MILP) | Bazı pencerelerde HiGHS hiç olurlu çözüm bulamıyordu |
+| 2026-12-13 | M3'e **kapasite payı** (`reserve`): kesinleşmeyen dilimlerde kapasitenin yalnızca (1−r)'si planlanır | Miyopik birikim + kalite tabanı + güç tavanı → sonraki pencere olursuz. r=0 ve 0,3'te %60 tavanlı vaka olursuz, r=0,5'te olurlu (193,5 kg, MILP 190,2) |
+| 2026-12-13 | **E1 bulgusu:** B2 (açgözlü karbon) B1'den bile kötü (200,8 vs 199,9 kg): en temiz saatleri tam kapasiteye doldurmak başlatma ve yarım instance israfı yaratıyor. Türkiye'de gün içi CI farkı zayıf olduğu için saf zaman kaydırma yetmiyor; enerji ile birlikte optimize etmek şart | Tartışma bölümünün ana argümanlarından biri |
 | | | |
 
 ---
 
 ## 12. Sıradaki Adım
 
-➡️ **Faz 3:** baseline'lar (B1 FCFS, B2 açgözlü karbon), LP gevşetmesi alt sınırı (M2) ve kayan ufuk (M3). Faz 2 tamamlandı.
+➡️ **Faz 4:** E1 tablosu (çalışıyor) → E2 (slack taraması), E3 (kalite Pareto), E4 (ölçeklenebilirlik: GPU sayısı), E5 (CI tahmin hatası), E6 (mevsim), E7 (ablasyon v0→v3), duyarlılık (`τ`, `P_idle`, `L`). Sonra `run_all.sh` ve şekiller.
