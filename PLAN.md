@@ -172,7 +172,7 @@ optimization2/
 - [x] Azure 2024 trace'i indir, saatlik toplama → `data/processed/azure_hourly.csv` (168 saat, 27,3 M istek)
 - [ ] Saatlik talebi işlere dönüştür (ölçek faktörü, slack). Not: trace UTC, Türkiye UTC+3'e kaydırılacak.
 - [x] ML.ENERGY'den çalışma noktaları → `data/processed/operating_points.csv` (89 satır)
-- [x] Model kalite tablosu → `data/model_quality.csv` (Qwen3 raporu Tablo 14/16/18; sütun hizası PDF'ten elle doğrulanmalı)
+- [x] Model kalite tablosu → `data/model_quality.csv` (Qwen3 raporu Tablo 14/16/18; sütun hizası PDF'ten doğrulandı)
 - [x] Bellek tablosu: mimari değerleri HuggingFace `config.json` dosyalarından
 - **Kontrol noktası:** Tüm parametreler `data/processed/` içinde, her birinin kaynağı not edilmiş.
 
@@ -282,6 +282,7 @@ optimization2/
 | 2026-12-13 | Duyarlılık: τ, P_idle, L sonucu ±1 puan değiştiriyor; doluluk %30'da tasarruf %11,5'e çıkıyor, %70'te slack 0 olursuz | Sağlam sonuç; doluluk asıl belirleyici |
 | 2026-12-13 | Emisyon faktörleri IPCC AR5 Tablo A.III.2 (s. 1335) ile doğrulandı; petrol tabloda yok → 650 varsayımı, etkisi < 1 g/kWh (üretimin %0,23'ü) | Makalede belirtildi |
 | 2026-12-13 | Makaledeki tüm sayılar `paper/generated/numbers.tex` makrolarından | Elle kopyalama hatası olmasın; deneyler yenilenince makale de yenilenir |
+| 2026-12-13 | Qwen3 kalite skorları (Arena-Hard, MMLU-Redux, GPQA) rapor PDF'inden Tablo 14/16/18 ekran görüntüleriyle doğrulandı | Hepsi eşleşti, sonuçlar değişmedi |
 | | | |
 
 ---

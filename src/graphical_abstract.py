@@ -100,9 +100,9 @@ def main():
     bx.set_xlim(0, total * 1.02)
     bx.set_ylim(-0.45, 1.5)
     bx.axis("off")
-    ax.text(0.705, 0.30, "Most of the gain is batching and\n"
-            "consolidation, not timing: the daily\n"
-            "carbon cycle in Türkiye is flat.", fontsize=8.3, color=TEXT, va="top")
+    ax.text(0.705, 0.30, "Most of it comes from batching work\n"
+            "onto fewer GPUs. The daily carbon\n"
+            "cycle in Türkiye is fairly flat.", fontsize=8.3, color=TEXT, va="top")
 
     OUT.mkdir(exist_ok=True)
     fig.savefig(OUT / "graphical_abstract.pdf")
