@@ -194,8 +194,11 @@ optimization2/
 - **Kontrol noktası:** E1 tablosunun ilk hali.
 
 ### Faz 4 — Deneyler (Hafta 5–6)
-- [ ] E1–E7 deneyleri, `run_all.sh` ile tek komuttan
-- [ ] Şekiller (tutarlı stil, renk körü dostu palet)
+- [x] E1 (`results/e1_methods.csv`)
+- [x] E2–E7 + duyarlılık (`results/*.csv`)
+- [x] `scripts/run_all.sh` (tek komut)
+- [x] Şekiller f1–f7 (`figures/*.pdf`), çakışma kontrolü yapıldı. Doğrulanmış kategorik palet + işaretçi/çizgi stili (gri baskıda okunur)
+- [ ] LaTeX tabloları (E1, E7, duyarlılık)
 
 ### Faz 5 — Yazım (Hafta 6–8)
 - [ ] III ve IV (model hazır olunca hemen yazılabilir, Hafta 4'ten başlanabilir)
@@ -268,10 +271,18 @@ optimization2/
 | 2026-12-13 | M3'e yedek: **relax-and-fix** (LP → model seçimini yuvarla + kaliteyi onar → MILP) | Bazı pencerelerde HiGHS hiç olurlu çözüm bulamıyordu |
 | 2026-12-13 | M3'e **kapasite payı** (`reserve`): kesinleşmeyen dilimlerde kapasitenin yalnızca (1−r)'si planlanır | Miyopik birikim + kalite tabanı + güç tavanı → sonraki pencere olursuz. r=0 ve 0,3'te %60 tavanlı vaka olursuz, r=0,5'te olurlu (193,5 kg, MILP 190,2) |
 | 2026-12-13 | **E1 bulgusu:** B2 (açgözlü karbon) B1'den bile kötü (200,8 vs 199,9 kg): en temiz saatleri tam kapasiteye doldurmak başlatma ve yarım instance israfı yaratıyor. Türkiye'de gün içi CI farkı zayıf olduğu için saf zaman kaydırma yetmiyor; enerji ile birlikte optimize etmek şart | Tartışma bölümünün ana argümanlarından biri |
+| 2026-12-13 | E6 mevsim haftaları: Oca 7–13, Nis 14–20, May 12–18, Tem 14–20, Eki 6–12 (hepsi Pazar başlangıçlı, haftanın günü hizalı) | Aynı iş yükü haftası, farklı şebeke koşulları |
+| 2026-12-13 | E5 tahmin: log-normal gürültü σ∈{0,05…0,3} × 5 tohum + kalıcılık tahmini (dünün aynı saati, gerçek veri) | Plan tahminle, maliyet gerçek CI ile |
+| 2026-12-13 | **Ana bulgu (E2+E6+E7):** M1, FCFS'e göre %8,3–9,3 CO₂ azaltıyor (5 mevsimde de); bunun **~6,5 puanı enerji** (batch/konsolidasyon), yalnızca **~2–3 puanı temiz saate kayma**. Tasarrufun çoğu 2 saat slack ile geliyor. Karbon farkındalığı Türkiye'de ikincil; enerji-farkında toplu iş planlaması birincil | Başlık/özet bu dürüst mesaja göre yazılmalı |
+| 2026-12-13 | E7: basit modeller (v0/v1) slack faydasını abartıyor (%13,3 vs %7,9) ve mutlak CO₂'yi %8 düşük tahmin ediyor | "Modelleme ayrıntısı neden önemli" argümanı |
+| 2026-12-13 | E5: kalıcılık tahmini (dünün aynı saati) yalnızca %0,5 kayıp; σ=0,3 gürültüde bile FCFS'ten %4,6 iyi | Yöntem tahmin hatasına dayanıklı |
+| 2026-12-13 | E4: M1'in boşluğu küme büyüdükçe küçülüyor (%0,41→0,12; 64 GPU'da 20 sn'de optimal); M3 LP'ye %1,3–1,9 uzak, 40–110 sn. M3'ün asıl değeri çevrimiçi kullanım (tam hafta öngörüsü gerekmez) | Hız iddiası abartılmamalı |
+| 2026-12-13 | E3: kalite 79,6→86,3 CO₂'yi +%48 artırıyor; 86,3 üstü çok dik (89'da +%49 daha), slack 0'da 86,3 üstü olursuz | Pareto |
+| 2026-12-13 | Duyarlılık: τ, P_idle, L sonucu ±1 puan değiştiriyor; doluluk %30'da tasarruf %11,5'e çıkıyor, %70'te slack 0 olursuz | Sağlam sonuç; doluluk asıl belirleyici |
 | | | |
 
 ---
 
 ## 12. Sıradaki Adım
 
-➡️ **Faz 4:** E1 tablosu (çalışıyor) → E2 (slack taraması), E3 (kalite Pareto), E4 (ölçeklenebilirlik: GPU sayısı), E5 (CI tahmin hatası), E6 (mevsim), E7 (ablasyon v0→v3), duyarlılık (`τ`, `P_idle`, `L`). Sonra `run_all.sh` ve şekiller.
+➡️ **Faz 5 (yazım):** LaTeX tabloları (E1, E7, duyarlılık) → IEEE şablonunda III–IV → V–VI → I, II, VII, özet → grafiksel özet. Literatür doğrulaması.

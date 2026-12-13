@@ -1,0 +1,28 @@
+ slack_h           method  feasible  carbon_kg  energy_kwh  runtime_s  mip_gap_pct
+       0          B1 FCFS      True 199.894357  533.928964   0.000055          NaN
+       0 B2 Greedy-carbon      True 199.894357  533.928964   0.000227          NaN
+       0          M1 MILP      True 198.755869  530.854662   0.531925     0.068374
+ slack_h           method  feasible  carbon_kg  energy_kwh  runtime_s  mip_gap_pct
+       2          B1 FCFS      True 199.894357  533.928964   0.000053          NaN
+       2 B2 Greedy-carbon      True 202.085702  543.787168   0.000274          NaN
+       2          M1 MILP      True 185.444107  497.686851 120.195291     0.169914
+ slack_h           method  feasible  carbon_kg  energy_kwh  runtime_s  mip_gap_pct
+       6          B1 FCFS      True 199.894357  533.928964   0.000052          NaN
+       6 B2 Greedy-carbon      True 201.597419  544.566309   0.000370          NaN
+       6          M1 MILP      True 184.083885  498.856365  59.576891          0.1
+ slack_h           method  feasible  carbon_kg  energy_kwh  runtime_s  mip_gap_pct
+      12          B1 FCFS      True 199.894357  533.928964   0.000053          NaN
+      12 B2 Greedy-carbon      True 201.287875  544.119721   0.000500          NaN
+      12          M1 MILP      True 183.594828  499.047059   2.022625     0.078336
+ slack_h           method  feasible  carbon_kg  energy_kwh  runtime_s  mip_gap_pct
+      24          B1 FCFS      True 199.894357  533.928964   0.000052          NaN
+      24 B2 Greedy-carbon      True 200.772656  545.204696   0.000806          NaN
+      24          M1 MILP      True 183.034916  499.094733   5.796535      0.09326
+ slack_h           method  feasible  carbon_kg  energy_kwh  runtime_s  mip_gap_pct
+      48          B1 FCFS      True 199.894357  533.928964   0.000052          NaN
+      48 B2 Greedy-carbon      True 199.614614  546.686417   0.001213          NaN
+      48          M1 MILP      True 181.897507  499.403100   4.074559     0.046311
+ slack_h           method  feasible  carbon_kg  energy_kwh  runtime_s  mip_gap_pct
+      72          B1 FCFS      True 199.894357  533.928964   0.000063          NaN
+      72 B2 Greedy-carbon      True 198.914816  549.022415   0.001757          NaN
+      72          M1 MILP      True 181.025370  499.285427   4.728621     0.065381

@@ -145,8 +145,8 @@ def greedy_carbon(inst: InstanceV3) -> HeuristicResult:
             tok[m, inst.deadline[j]] += left  # overload; flagged infeasible by dispatch
     res = dispatch(inst, tok, "B2 Greedy-carbon", np.full(len(inst.work), m),
                    time.perf_counter() - t0)
-    if not ok:
-        res.feasible, res.note = False, "capacity exhausted"
+    if not ok:  # overflow was placed at the deadline; dispatch decides if the GPUs suffice
+        res.note = (res.note + "; " if res.note else "") + "planning capacity exceeded"
     return res
 
 

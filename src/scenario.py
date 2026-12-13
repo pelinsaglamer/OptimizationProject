@@ -89,13 +89,15 @@ def model_specs(models=MAIN_MODELS, gpu: str = "H100", quality_col: str = "arena
 
 
 def build_instance_v1(slack: int, q_min: float, beta: float = 0.5, utilization: float = 0.5,
-                      n_gpus: int = 8, models=MAIN_MODELS, ref_model: str = "Qwen/Qwen3-14B"):
+                      n_gpus: int = 8, models=MAIN_MODELS, ref_model: str = "Qwen/Qwen3-14B",
+                      ci_offset_days: int = 0):
     """Same jobs as v0 (demand scaled to `utilization` of an all-`ref_model` cluster)."""
     from model_milp import InstanceV1
 
     specs = model_specs(models)
     ref = next(s for s in specs if s.name == ref_model)
-    base = build_instance(slack, beta, utilization, n_gpus, model=ref_model)
+    base = build_instance(slack, beta, utilization, n_gpus, model=ref_model,
+                          ci_offset_days=ci_offset_days)
     # build_instance scaled with ref model at its batch=256 point; rescale to the spec used here
     _, _, ops = load_inputs()
     ref256 = operating_point(ops, ref_model, "H100", 256).throughput_tok_s

@@ -1,0 +1,104 @@
+ slack_h           method  feasible  carbon_kg  energy_kwh  runtime_s  mip_gap_pct
+       0          B1 FCFS      True 199.894357  533.928964   0.000056          NaN
+       0 B2 Greedy-carbon     False 199.894357  533.928964   0.000213          NaN
+       0          M1 MILP      True 198.755869  530.854662   0.525915     0.068374
+ slack_h           method  feasible  carbon_kg  energy_kwh  runtime_s  mip_gap_pct
+       2          B1 FCFS      True 199.894357  533.928964   0.000052          NaN
+       2 B2 Greedy-carbon      True 202.085702  543.787168   0.000272          NaN
+       2          M1 MILP      True 185.444107  497.686851 120.247000     0.170323
+ slack_h           method  feasible  carbon_kg  energy_kwh  runtime_s  mip_gap_pct
+       6          B1 FCFS      True 199.894357  533.928964   0.000053          NaN
+       6 B2 Greedy-carbon      True 201.597419  544.566309   0.000374          NaN
+       6          M1 MILP      True 184.083885  498.856365  60.118529          0.1
+ slack_h           method  feasible  carbon_kg  energy_kwh  runtime_s  mip_gap_pct
+      12          B1 FCFS      True 199.894357  533.928964   0.000055          NaN
+      12 B2 Greedy-carbon      True 201.287875  544.119721   0.000508          NaN
+      12          M1 MILP      True 183.594828  499.047059   2.047283     0.078336
+ slack_h           method  feasible  carbon_kg  energy_kwh  runtime_s  mip_gap_pct
+      24          B1 FCFS      True 199.894357  533.928964   0.000055          NaN
+      24 B2 Greedy-carbon      True 200.772656  545.204696   0.000797          NaN
+      24          M1 MILP      True 183.034916  499.094733   5.830256      0.09326
+ slack_h           method  feasible  carbon_kg  energy_kwh  runtime_s  mip_gap_pct
+      48          B1 FCFS      True 199.894357  533.928964   0.000054          NaN
+      48 B2 Greedy-carbon      True 199.614614  546.686417   0.001249          NaN
+      48          M1 MILP      True 181.897507  499.403100   4.052986     0.046311
+ slack_h           method  feasible  carbon_kg  energy_kwh  runtime_s  mip_gap_pct
+      72          B1 FCFS      True 199.894357  533.928964   0.000052          NaN
+      72 B2 Greedy-carbon      True 198.914816  549.022415   0.001601          NaN
+      72          M1 MILP      True 181.025370  499.285427   4.692963     0.065381
+{'slack_h': 0, 'q_min': 79.6, 'status': 'Optimal', 'carbon_kg': 138.3172791657793, 'energy_kwh': 369.51424368073594, 'avg_quality': 79.6, 'mip_gap_pct': 0.09899827591543767, 'runtime_s': 1.0298521669756155, 'share_8B': 1.0, 'share_14B': 0.0, 'share_32B': 0.0}
+{'slack_h': 0, 'q_min': 81.0, 'status': 'Optimal', 'carbon_kg': 149.34049986113058, 'energy_kwh': 402.87728746784813, 'avg_quality': 81.00425612886109, 'mip_gap_pct': 0.0999965295150677, 'runtime_s': 58.23031774998526, 'share_8B': 0.7904095330058052, 'share_14B': 0.20959046699419462, 'share_32B': 0.0}
+{'slack_h': 0, 'q_min': 82.5, 'status': 'Optimal', 'carbon_kg': 162.71537506980204, 'energy_kwh': 439.6166296943178, 'avg_quality': 82.5002640782221, 'mip_gap_pct': 0.09999442040221299, 'runtime_s': 37.14374433399644, 'share_8B': 0.5671247644444629, 'share_14B': 0.43287523555553703, 'share_32B': 0.0}
+{'slack_h': 0, 'q_min': 84.0, 'status': 'Optimal', 'carbon_kg': 176.5515856715576, 'energy_kwh': 475.39276106045526, 'avg_quality': 84.00208541431437, 'mip_gap_pct': 0.09995639216336927, 'runtime_s': 75.92062295900541, 'share_8B': 0.34297232622173657, 'share_14B': 0.6570276737782637, 'share_32B': 0.0}
+{'slack_h': 0, 'q_min': 85.0, 'status': 'Optimal', 'carbon_kg': 186.02437509360433, 'energy_kwh': 499.9563772815706, 'avg_quality': 85.01518306251215, 'mip_gap_pct': 0.09996127000151563, 'runtime_s': 52.47546124999644, 'share_8B': 0.1917637220131108, 'share_14B': 0.8082362779868892, 'share_32B': 0.0}
+{'slack_h': 0, 'q_min': 86.3, 'status': 'Optimal', 'carbon_kg': 198.75586889786106, 'energy_kwh': 530.854662160649, 'avg_quality': 86.29999999999998, 'mip_gap_pct': 0.06837399800214661, 'runtime_s': 0.5483209590020124, 'share_8B': 0.0, 'share_14B': 1.0, 'share_32B': 0.0}
+{'slack_h': 0, 'q_min': 87.5, 'status': 'Infeasible', 'carbon_kg': nan, 'energy_kwh': 0.0, 'avg_quality': 0.0, 'mip_gap_pct': None, 'runtime_s': 7.739785500016296, 'share_8B': nan, 'share_14B': nan, 'share_32B': nan}
+{'slack_h': 0, 'q_min': 89.0, 'status': 'Infeasible', 'carbon_kg': nan, 'energy_kwh': 0.0, 'avg_quality': 0.0, 'mip_gap_pct': None, 'runtime_s': 0.08111649999045767, 'share_8B': nan, 'share_14B': nan, 'share_32B': nan}
+{'slack_h': 0, 'q_min': 90.0, 'status': 'Infeasible', 'carbon_kg': nan, 'energy_kwh': 0.0, 'avg_quality': 0.0, 'mip_gap_pct': None, 'runtime_s': 0.06543912502820604, 'share_8B': nan, 'share_14B': nan, 'share_32B': nan}
+{'slack_h': 0, 'q_min': 91.0, 'status': 'Infeasible', 'carbon_kg': nan, 'energy_kwh': 0.0, 'avg_quality': 0.0, 'mip_gap_pct': None, 'runtime_s': 0.06805616701603867, 'share_8B': nan, 'share_14B': nan, 'share_32B': nan}
+{'slack_h': 24, 'q_min': 79.6, 'status': 'TimeLimit', 'carbon_kg': 123.84466875744181, 'energy_kwh': 339.13708233268665, 'avg_quality': 79.6, 'mip_gap_pct': 0.10477332260612252, 'runtime_s': 120.13219295899034, 'share_8B': 1.0, 'share_14B': 0.0, 'share_32B': 0.0}
+{'slack_h': 24, 'q_min': 81.0, 'status': 'TimeLimit', 'carbon_kg': 134.7919885937854, 'energy_kwh': 372.5869738788878, 'avg_quality': 81.00323047157273, 'mip_gap_pct': 0.12930697171305658, 'runtime_s': 120.04700308301835, 'share_8B': 0.7905626161831719, 'share_14B': 0.209437383816828, 'share_32B': 0.0}
+{'slack_h': 24, 'q_min': 82.5, 'status': 'TimeLimit', 'carbon_kg': 147.90908934695958, 'energy_kwh': 408.46866301184644, 'avg_quality': 82.50326597221226, 'mip_gap_pct': 0.11810406131817386, 'runtime_s': 120.07527483301237, 'share_8B': 0.5666767205653315, 'share_14B': 0.4333232794346683, 'share_32B': 0.0}
+{'slack_h': 24, 'q_min': 84.0, 'status': 'TimeLimit', 'carbon_kg': 161.55393692376222, 'energy_kwh': 444.2866884375141, 'avg_quality': 84.00728964728911, 'mip_gap_pct': 0.15831163483335411, 'runtime_s': 120.15206799999578, 'share_8B': 0.3421955750314732, 'share_14B': 0.6578044249685269, 'share_32B': 0.0}
+{'slack_h': 24, 'q_min': 85.0, 'status': 'TimeLimit', 'carbon_kg': 170.82865422115023, 'energy_kwh': 468.41094524205414, 'avg_quality': 85.00104243206215, 'mip_gap_pct': 0.1407875190596404, 'runtime_s': 120.20996720800758, 'share_8B': 0.1938742638713194, 'share_14B': 0.8061257361286807, 'share_32B': 0.0}
+{'slack_h': 24, 'q_min': 86.3, 'status': 'Optimal', 'carbon_kg': 183.03491569509274, 'energy_kwh': 499.0947325336535, 'avg_quality': 86.29999999999998, 'mip_gap_pct': 0.09325979839276517, 'runtime_s': 5.891742041974794, 'share_8B': 0.0, 'share_14B': 1.0000000000000002, 'share_32B': 0.0}
+{'slack_h': 24, 'q_min': 87.5, 'status': 'TimeLimit', 'carbon_kg': 219.8891604591157, 'energy_kwh': 605.3919192705043, 'avg_quality': 87.50496287822637, 'mip_gap_pct': 0.24456016012634768, 'runtime_s': 120.15228974999627, 'share_8B': 0.0, 'share_14B': 0.8146210956574819, 'share_32B': 0.18537890434251825}
+{'slack_h': 24, 'q_min': 89.0, 'status': 'TimeLimit', 'carbon_kg': 271.9069663788283, 'energy_kwh': 735.0786597173872, 'avg_quality': 89.00051987066888, 'mip_gap_pct': 0.19745318961510633, 'runtime_s': 120.17751654199674, 'share_8B': 0.0, 'share_14B': 0.5845354045124781, 'share_32B': 0.4154645954875219}
+{'slack_h': 24, 'q_min': 90.0, 'status': 'Infeasible', 'carbon_kg': nan, 'energy_kwh': 0.0, 'avg_quality': 0.0, 'mip_gap_pct': None, 'runtime_s': 0.3056959999958053, 'share_8B': nan, 'share_14B': nan, 'share_32B': nan}
+{'slack_h': 24, 'q_min': 91.0, 'status': 'Infeasible', 'carbon_kg': nan, 'energy_kwh': 0.0, 'avg_quality': 0.0, 'mip_gap_pct': None, 'runtime_s': 0.24006079201353714, 'share_8B': nan, 'share_14B': nan, 'share_32B': nan}
+{'season': 'winter (Jan 7-13)', 'ci_mean': 382.1213391529422, 'ci_min': 274.17280848653047, 'ci_max': 486.558538402926, 'b1_kg': 201.34446135932438, 'm1_kg': 184.6454865551002, 'b1_kwh': 533.9289642679134, 'm1_kwh': 497.8075458100096, 'saving_pct': 8.293734375152628, 'energy_saving_pct': 6.765210519611175}
+{'season': 'spring (Apr 14-20)', 'ci_mean': 296.0061009495831, 'ci_min': 195.30320558061516, 'ci_max': 389.0226015089077, 'b1_kg': 159.04815205281463, 'm1_kg': 144.22923206086978, 'b1_kwh': 533.9289642679134, 'm1_kwh': 498.02056655974883, 'saving_pct': 9.317253800612523, 'energy_saving_pct': 6.725313686137957}
+{'season': 'May 12-18 (trace week)', 'ci_mean': 373.4248975427486, 'ci_min': 282.4662302483562, 'ci_max': 451.53184697181155, 'b1_kg': 199.89435730527123, 'm1_kg': 183.03491569509274, 'b1_kwh': 533.9289642679134, 'm1_kwh': 499.0947325336535, 'saving_pct': 8.434175850412517, 'energy_saving_pct': 6.5241322470719005}
+{'season': 'summer (Jul 14-20)', 'ci_mean': 431.5684450194076, 'ci_min': 367.295621466918, 'ci_max': 529.8212943913485, 'b1_kg': 226.39130388217157, 'm1_kg': 206.27936726295906, 'b1_kwh': 533.9289642679134, 'm1_kwh': 498.9993853691614, 'saving_pct': 8.883705457909308, 'energy_saving_pct': 6.541989896847989}
+{'season': 'autumn (Oct 6-12)', 'ci_mean': 487.17124721055023, 'ci_min': 403.27004625879414, 'ci_max': 555.4766551507324, 'b1_kg': 257.9723624371692, 'm1_kg': 235.26155312011122, 'b1_kwh': 533.9289642679134, 'm1_kwh': 499.14240611589946, 'saving_pct': 8.803582330486792, 'energy_saving_pct': 6.515203422183868}
+{'version': 'v0', 'co2_s0_kg': 182.4408803542986, 'co2_s24_kg': 158.1723658555523, 'kwh_s0': 487.37197228393563, 'kwh_s24': 433.21953091905397, 'saving_pct': 13.3021252975852, 'energy_saving_pct': 11.111111111111093}
+{'version': 'v1', 'co2_s0_kg': 182.4408803542986, 'co2_s24_kg': 158.19056460333556, 'kwh_s0': 487.3719722839355, 'kwh_s24': 433.219530919054, 'saving_pct': 13.292150149609638, 'energy_saving_pct': 11.111111111111061}
+{'version': 'v2', 'co2_s0_kg': 183.0291961466811, 'co2_s24_kg': 160.153354872032, 'kwh_s0': 488.9299294263775, 'kwh_s24': 437.2275624451168, 'saving_pct': 12.49846568539602, 'energy_saving_pct': 10.57459645432608}
+{'version': 'v3', 'co2_s0_kg': 198.75586889786106, 'co2_s24_kg': 183.03491569509274, 'kwh_s0': 530.854662160649, 'kwh_s24': 499.0947325336535, 'saving_pct': 7.909679995838104, 'energy_saving_pct': 5.982791880875338}
+{'forecast': 'persistence (t-24h)', 'sigma': None, 'seed': None, 'planned_kg': 177.02277238901326, 'realized_kg': 183.9819662990804}
+{'forecast': 'lognormal noise', 'sigma': 0.05, 'seed': 0, 'planned_kg': 182.60170565625072, 'realized_kg': 183.81691396400774}
+{'forecast': 'lognormal noise', 'sigma': 0.05, 'seed': 1, 'planned_kg': 182.97645520748887, 'realized_kg': 183.5767431140144}
+{'forecast': 'lognormal noise', 'sigma': 0.05, 'seed': 2, 'planned_kg': 182.2443295248194, 'realized_kg': 183.4321772459613}
+{'forecast': 'lognormal noise', 'sigma': 0.05, 'seed': 3, 'planned_kg': 181.44174173933118, 'realized_kg': 183.4653251828244}
+{'forecast': 'lognormal noise', 'sigma': 0.05, 'seed': 4, 'planned_kg': 182.11082749084457, 'realized_kg': 183.50985748098927}
+{'forecast': 'lognormal noise', 'sigma': 0.1, 'seed': 0, 'planned_kg': 183.1745442451199, 'realized_kg': 184.4187731256847}
+{'forecast': 'lognormal noise', 'sigma': 0.1, 'seed': 1, 'planned_kg': 180.7841185781885, 'realized_kg': 185.13182922843617}
+{'forecast': 'lognormal noise', 'sigma': 0.1, 'seed': 2, 'planned_kg': 182.4897687429995, 'realized_kg': 185.1340288019286}
+{'forecast': 'lognormal noise', 'sigma': 0.1, 'seed': 3, 'planned_kg': 179.6472246168736, 'realized_kg': 184.79406686227793}
+{'forecast': 'lognormal noise', 'sigma': 0.1, 'seed': 4, 'planned_kg': 179.73938470698616, 'realized_kg': 184.51159138092908}
+{'forecast': 'lognormal noise', 'sigma': 0.2, 'seed': 0, 'planned_kg': 175.7290053649528, 'realized_kg': 187.36409010521137}
+{'forecast': 'lognormal noise', 'sigma': 0.2, 'seed': 1, 'planned_kg': 178.01364535509833, 'realized_kg': 187.82401167677855}
+{'forecast': 'lognormal noise', 'sigma': 0.2, 'seed': 2, 'planned_kg': 178.01552962475964, 'realized_kg': 187.73131538773626}
+{'forecast': 'lognormal noise', 'sigma': 0.2, 'seed': 3, 'planned_kg': 184.79738856509584, 'realized_kg': 189.20625499851513}
+{'forecast': 'lognormal noise', 'sigma': 0.2, 'seed': 4, 'planned_kg': 181.3272328662769, 'realized_kg': 188.2872429594212}
+{'forecast': 'lognormal noise', 'sigma': 0.3, 'seed': 0, 'planned_kg': 182.62560144831932, 'realized_kg': 189.16812856989534}
+{'forecast': 'lognormal noise', 'sigma': 0.3, 'seed': 1, 'planned_kg': 180.24934567900874, 'realized_kg': 191.17170390779484}
+{'forecast': 'lognormal noise', 'sigma': 0.3, 'seed': 2, 'planned_kg': 173.8238327293499, 'realized_kg': 191.2368877925556}
+{'forecast': 'lognormal noise', 'sigma': 0.3, 'seed': 3, 'planned_kg': 183.46897701698842, 'realized_kg': 190.81573010654736}
+{'forecast': 'lognormal noise', 'sigma': 0.3, 'seed': 4, 'planned_kg': 176.87155591596905, 'realized_kg': 190.37059363472594}
+{'param': 'start_h', 'value': 0.08333333333333333, 'm1_s0_kg': 198.75586889786106, 'm1_s24_kg': 183.03491569509274, 'b1_kg': 199.89435730527123, 'slack_saving_pct': 7.909679995838104, 'vs_b1_saving_pct': 8.434175850412517, 'gap_s24_pct': 0.09325979839276517}
+{'param': 'start_h', 'value': 0.25, 'm1_s0_kg': 200.41143238787143, 'm1_s24_kg': 185.1769404958981, 'b1_kg': 202.00131709206056, 'slack_saving_pct': 7.601608206905519, 'vs_b1_saving_pct': 8.328844998814978, 'gap_s24_pct': 0.09452790496533975}
+{'param': 'start_h', 'value': 0.5, 'm1_s0_kg': 202.68413918113205, 'm1_s24_kg': 186.7065647578597, 'b1_kg': 206.48864921666197, 'slack_saving_pct': 7.882991973532638, 'vs_b1_saving_pct': 9.580228518055522, 'gap_s24_pct': 0.16766012426673013}
+{'param': 'p_idle_w', 'value': 0.0, 'm1_s0_kg': 198.00166257389313, 'm1_s24_kg': 181.3696362249257, 'b1_kg': 199.89435730527123, 'slack_saving_pct': 8.399942774601932, 'vs_b1_saving_pct': 9.267255629459948, 'gap_s24_pct': 0.04283195388342037}
+{'param': 'p_idle_w', 'value': 70.0, 'm1_s0_kg': 198.75586889786106, 'm1_s24_kg': 183.03491569509274, 'b1_kg': 199.89435730527123, 'slack_saving_pct': 7.909679995838104, 'vs_b1_saving_pct': 8.434175850412517, 'gap_s24_pct': 0.09325979839276517}
+{'param': 'p_idle_w', 'value': 150.0, 'm1_s0_kg': 198.7429473723601, 'm1_s24_kg': 183.01598521428994, 'b1_kg': 199.89435730527123, 'slack_saving_pct': 7.913217734767963, 'vs_b1_saving_pct': 8.443646093123714, 'gap_s24_pct': 0.08428193311341214}
+{'param': 'seq_len', 'value': 760, 'm1_s0_kg': 173.08087331220108, 'm1_s24_kg': 160.13252953365642, 'b1_kg': 176.38780723976672, 'slack_saving_pct': 7.481094548898303, 'vs_b1_saving_pct': 9.21564702259393, 'gap_s24_pct': 0.011332530324843746}
+{'param': 'seq_len', 'value': 1738, 'm1_s0_kg': 198.75586889786106, 'm1_s24_kg': 183.03491569509274, 'b1_kg': 199.89435730527123, 'slack_saving_pct': 7.909679995838104, 'vs_b1_saving_pct': 8.434175850412517, 'gap_s24_pct': 0.09325979839276517}
+{'param': 'beta', 'value': 0.25, 'm1_s0_kg': 198.6797072725118, 'm1_s24_kg': 184.8579019531318, 'b1_kg': 199.89435730527123, 'slack_saving_pct': 6.956827906144348, 'vs_b1_saving_pct': 7.52220100399148, 'gap_s24_pct': 0.04926741324508193}
+{'param': 'beta', 'value': 0.5, 'm1_s0_kg': 198.75586889786106, 'm1_s24_kg': 183.03491569509274, 'b1_kg': 199.89435730527123, 'slack_saving_pct': 7.909679995838104, 'vs_b1_saving_pct': 8.434175850412517, 'gap_s24_pct': 0.09325979839276517}
+{'param': 'beta', 'value': 0.75, 'm1_s0_kg': 198.74252220789572, 'm1_s24_kg': 181.72253951277023, 'b1_kg': 199.89435730527123, 'slack_saving_pct': 8.563835512423278, 'vs_b1_saving_pct': 9.090710732144213, 'gap_s24_pct': 0.08318214632163082}
+{'param': 'utilization', 'value': 0.3, 'm1_s0_kg': 123.87578988062062, 'm1_s24_kg': 109.58962331174484, 'b1_kg': 124.89280691080103, 'slack_saving_pct': 11.53265426815311, 'vs_b1_saving_pct': 12.253054421289278, 'gap_s24_pct': 0.05056759442757964}
+{'param': 'utilization', 'value': 0.5, 'm1_s0_kg': 198.75586889786106, 'm1_s24_kg': 183.03491569509274, 'b1_kg': 199.89435730527123, 'slack_saving_pct': 7.909679995838104, 'vs_b1_saving_pct': 8.434175850412517, 'gap_s24_pct': 0.09325979839276517}
+{'param': 'utilization', 'value': 0.7, 'm1_s0_kg': nan, 'm1_s24_kg': 258.6900974734351, 'b1_kg': 275.19722297715435, 'slack_saving_pct': nan, 'vs_b1_saving_pct': 5.998289272377422, 'gap_s24_pct': 0.07970640450026002}
+ n_gpus                   method  carbon_kg  runtime_s    status  mip_gap_pct  gap_to_lp_pct  lp_bound_kg  n_jobs
+      8                  M1 MILP 161.549562 300.180992 TimeLimit     0.152463       0.410867   160.885807     336
+      8 M3 Rolling(24/24, r=0.3) 164.005072 108.287881      True          NaN       1.901932   160.885807     336
+ n_gpus                   method  carbon_kg  runtime_s    status  mip_gap_pct  gap_to_lp_pct  lp_bound_kg  n_jobs
+     16                  M1 MILP 322.611763 300.171577 TimeLimit     0.117212       0.260421   321.771615     336
+     16 M3 Rolling(24/24, r=0.3) 326.361266  87.267913      True          NaN       1.406310   321.771615     336
+ n_gpus                   method  carbon_kg  runtime_s    status  mip_gap_pct  gap_to_lp_pct  lp_bound_kg  n_jobs
+     32                  M1 MILP 644.675405 300.268074 TimeLimit     0.108224       0.175619    643.54323     336
+     32 M3 Rolling(24/24, r=0.3) 651.861137  41.924913      True          NaN       1.276024    643.54323     336
+ n_gpus                   method   carbon_kg  runtime_s  status  mip_gap_pct  gap_to_lp_pct  lp_bound_kg  n_jobs
+     64                  M1 MILP 1288.602126  20.487044 Optimal     0.079172       0.117621   1287.08646     336
+     64 M3 Rolling(24/24, r=0.3) 1303.587355  39.878343    True          NaN       1.265807   1287.08646     336
