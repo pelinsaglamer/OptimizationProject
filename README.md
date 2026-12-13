@@ -35,7 +35,7 @@ SKIP_DOWNLOAD=1 bash scripts/run_all.sh # reuse data/raw
 This runs the toy tests, every experiment (`results/*.csv`), the figures (`figures/`),
 the graphical abstract (`abstract_graphic/`), the LaTeX tables and number macros
 (`paper/generated/`, so no number in the paper is typed by hand) and compiles
-`paper/main.pdf` with Tectonic.
+`paper/20230808066_paper.pdf` with Tectonic.
 
 | Paper item | Produced by |
 |---|---|

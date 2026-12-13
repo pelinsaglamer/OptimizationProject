@@ -1,6 +1,6 @@
 """Graphical abstract: real data -> MILP -> where the CO2 saving comes from.
 
-Writes abstract_graphic/graphical_abstract.{pdf,png}. Numbers are read from results/.
+Writes abstract_graphic/20230808066_graphical_abstract.{pdf,png}. Numbers are read from results/.
 """
 
 from __future__ import annotations
@@ -105,8 +105,8 @@ def main():
             "cycle in Türkiye is fairly flat.", fontsize=8.3, color=TEXT, va="top")
 
     OUT.mkdir(exist_ok=True)
-    fig.savefig(OUT / "graphical_abstract.pdf")
-    fig.savefig(OUT / "graphical_abstract.png", dpi=200)
+    fig.savefig(OUT / "20230808066_graphical_abstract.pdf")
+    fig.savefig(OUT / "20230808066_graphical_abstract.png", dpi=200)
     print("wrote graphical abstract")
 
 

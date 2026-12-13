@@ -20,8 +20,8 @@ $PY src/figures.py
 $PY src/graphical_abstract.py
 $PY src/tables.py > /dev/null            # paper/generated/*.tex (numbers + tables)
 if command -v tectonic > /dev/null; then
-  (cd paper && tectonic -X compile main.tex)
+  (cd paper && tectonic -X compile 20230808066_paper.tex)
 else
-  echo "tectonic not found: compile paper/main.tex with pdflatex+bibtex or Overleaf"
+  echo "tectonic not found: compile paper/20230808066_paper.tex with pdflatex+bibtex or Overleaf"
 fi
-echo "done: results/*.csv, figures/*.pdf, abstract_graphic/, paper/main.pdf"
+echo "done: results/*.csv, figures/*.pdf, abstract_graphic/, paper/20230808066_paper.pdf"

@@ -201,7 +201,7 @@ optimization2/
 - [x] LaTeX tabloları + sayı makroları (`src/tables.py` → `paper/generated/`)
 
 ### Faz 5 — Yazım (Hafta 6–8)
-- [x] Taslak: tüm bölümler (`paper/main.tex`, 6 sayfa, özet 249 kelime)
+- [x] Taslak: tüm bölümler (`paper/20230808066_paper.tex`, 7 sayfa, özet 249 kelime)
 - [x] Grafiksel özet (`abstract_graphic/`, `src/graphical_abstract.py`)
 - [x] README: kurulum + tekrar üretme + tablo/şekil eşlemesi
 - [x] Kaynakça: 18 girdi, Crossref/arXiv/yayıncı sayfasından doğrulandı
